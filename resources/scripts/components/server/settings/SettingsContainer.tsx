@@ -43,7 +43,7 @@ const SettingsContainer = () => {
                 </div>
             </Can>
 
-            <div className='w-full h-full flex flex-col gap-8'>
+            <div className='w-full flex flex-col gap-8 *:shrink-0'>
                 <Can action={'settings.reinstall'}>
                     <ReinstallServerBox />
                 </Can>

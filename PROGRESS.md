@@ -358,3 +358,19 @@ sandbox couldn't reach Modrinth or Discord:
    the scheduler and queue worker are running (box monitor, auto-optimize and
    auto-sleep are scheduled every minute; Cord and auto-optimize use the
    `standard` queue).
+
+# Round 2 (HANDOFF-2.md)
+
+`dacatz-features` was merged into `dacatz` (a merge commit: `dacatz` had two new
+upload commits, so it couldn't fast-forward) and pushed. Work continues on `dacatz`.
+
+## Part A: hotfixes from the live server — done
+
+1. Admin checkboxes now show their tick: the 10 checkboxes on the box-guard,
+   cord, optimize and sleep pages use the theme's pattern,
+   `<div class="checkbox checkbox-primary"><input id="dz_NAME"><label for="dz_NAME">`,
+   with the hidden `value="0"` inputs kept in front. (The per-node "panel runs
+   here" checkbox in the box-guard table has no `.checkbox` wrapper, so it already
+   showed a plain tick; left as is.)
+2. Server Settings cards no longer get clipped: the column is
+   `w-full flex flex-col gap-8 *:shrink-0`.

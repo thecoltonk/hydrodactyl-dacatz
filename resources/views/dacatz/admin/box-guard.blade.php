@@ -141,11 +141,15 @@
               </div>
               <div class="form-group col-md-3">
                 <label class="control-label">&nbsp;</label>
-                <div class="checkbox" style="margin-top: 0;">
-                  <label><input type="hidden" name="dm_owners" value="0"><input type="checkbox" name="dm_owners" value="1" @if($settings->dmOwners()) checked @endif> DM the owner when their server is maxed</label>
+                <input type="hidden" name="dm_owners" value="0">
+                <div class="checkbox checkbox-primary" style="margin-top: 0;">
+                  <input type="checkbox" id="dz_dm_owners" name="dm_owners" value="1" @if($settings->dmOwners()) checked @endif>
+                  <label for="dz_dm_owners">DM the owner when their server is maxed</label>
                 </div>
-                <div class="checkbox">
-                  <label><input type="hidden" name="maxed_memory" value="0"><input type="checkbox" name="maxed_memory" value="1" @if($settings->maxedMemory()) checked @endif> Count RAM too (Java sits near its heap, so this is noisy)</label>
+                <input type="hidden" name="maxed_memory" value="0">
+                <div class="checkbox checkbox-primary">
+                  <input type="checkbox" id="dz_maxed_memory" name="maxed_memory" value="1" @if($settings->maxedMemory()) checked @endif>
+                  <label for="dz_maxed_memory">Count RAM too (Java sits near its heap, so this is noisy)</label>
                 </div>
               </div>
             </div>

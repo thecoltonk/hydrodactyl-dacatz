@@ -37,7 +37,7 @@
                 <input type="password" name="bot_token" class="form-control" autocomplete="new-password"
                        placeholder="{{ $settings->hasToken() ? 'Saved. Leave empty to keep it.' : 'Paste the bot token' }}">
                 @if($settings->hasToken())
-                  <div class="checkbox"><label><input type="checkbox" name="clear_token" value="1"> Remove the saved token</label></div>
+                  <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_clear_token" name="clear_token" value="1"><label for="dz_clear_token">Remove the saved token</label></div>
                 @endif
               </div>
               <div class="form-group col-md-6">
@@ -74,11 +74,9 @@
               </div>
               <div class="form-group col-md-4">
                 <label class="control-label">Start/stop messages</label>
-                <div class="checkbox">
-                  <label>
-                    <input type="checkbox" name="name_in_start_stop" value="1" @if($settings->nameInStartStop()) checked @endif>
-                    Include the server's name
-                  </label>
+                <div class="checkbox checkbox-primary">
+                  <input type="checkbox" id="dz_name_in_start_stop" name="name_in_start_stop" value="1" @if($settings->nameInStartStop()) checked @endif>
+                  <label for="dz_name_in_start_stop">Include the server's name</label>
                 </div>
                 <p class="text-muted small">"<strong>Survival</strong> is online" instead of "Server is online". Uses the Cord name override if the server has one, else its panel name.</p>
               </div>

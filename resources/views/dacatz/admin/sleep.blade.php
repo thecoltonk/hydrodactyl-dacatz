@@ -44,9 +44,9 @@
               </div>
               <div class="col-md-6">
                 <input type="hidden" name="notify_owner" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="notify_owner" value="1" @if($settings->notifyOwner()) checked @endif> DM the owner (Wisard) with a "Wake it" link</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_notify_owner" name="notify_owner" value="1" @if($settings->notifyOwner()) checked @endif><label for="dz_notify_owner">DM the owner (Wisard) with a "Wake it" link</label></div>
                 <input type="hidden" name="notify_feed" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="notify_feed" value="1" @if($settings->notifyFeed()) checked @endif> Also post to the staff feed</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_notify_feed" name="notify_feed" value="1" @if($settings->notifyFeed()) checked @endif><label for="dz_notify_feed">Also post to the staff feed</label></div>
                 <p class="text-muted small">Wake links are signed, only start that one server (through the normal plan and box checks) and expire after 7 days.</p>
               </div>
             </div>

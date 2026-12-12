@@ -33,13 +33,13 @@
             <div class="row">
               <div class="col-md-6">
                 <input type="hidden" name="default_on" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="default_on" value="1" @if($settings->defaultOn()) checked @endif> On for new servers</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_default_on" name="default_on" value="1" @if($settings->defaultOn()) checked @endif><label for="dz_default_on">On for new servers</label></div>
                 <input type="hidden" name="jvm_flags" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="jvm_flags" value="1" @if($settings->jvmFlags()) checked @endif> Aikar's JVM flags, heap sized a bit under the server's memory limit</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_jvm_flags" name="jvm_flags" value="1" @if($settings->jvmFlags()) checked @endif><label for="dz_jvm_flags">Aikar's JVM flags, heap sized a bit under the server's memory limit</label></div>
                 <input type="hidden" name="simulation_distance" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="simulation_distance" value="1" @if($settings->simulationDistance()) checked @endif> Scale <code>simulation-distance</code> to the CPU limit (view-distance is left alone)</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_simulation_distance" name="simulation_distance" value="1" @if($settings->simulationDistance()) checked @endif><label for="dz_simulation_distance">Scale <code>simulation-distance</code> to the CPU limit (view-distance is left alone)</label></div>
                 <input type="hidden" name="paper_tuning" value="0">
-                <div class="checkbox"><label><input type="checkbox" name="paper_tuning" value="1" @if($settings->paperTuning()) checked @endif> Paper/Spigot: tune entity activation and despawn ranges (no mods there)</label></div>
+                <div class="checkbox checkbox-primary"><input type="checkbox" id="dz_paper_tuning" name="paper_tuning" value="1" @if($settings->paperTuning()) checked @endif><label for="dz_paper_tuning">Paper/Spigot: tune entity activation and despawn ranges (no mods there)</label></div>
               </div>
               <div class="form-group col-md-6">
                 <label class="control-label">Chunky pregen radius (blocks)</label>
