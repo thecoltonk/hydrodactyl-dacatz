@@ -48,6 +48,9 @@ class QuickBuildController extends ClientApiController
                 $this->plans->assertNodeFits($server, $memory, $disk);
             }
 
+            // Da Catz box guard: the node's machine must hold the new size.
+            app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class)->assertResize($server, $memory, $cpu);
+
             // BuildModificationService resets these limits when they're missing,
             // so pass the current values straight back.
             return $this->builds->handle($server, [

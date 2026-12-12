@@ -29,6 +29,8 @@ export interface UserPlanInfo {
     running?: { memory: number; cpu: number; servers: number } | null;
     minimum: PlanResources;
     eggs: PlanEgg[];
+    /** Box guard: room on the roomiest machine a new server could land on. */
+    box?: import('@/api/dacatz/box').BoxFree | null;
     /** Whether CurseForge modpacks are available (API key set). */
     curseforge?: boolean;
 }

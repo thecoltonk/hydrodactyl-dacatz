@@ -51,6 +51,8 @@ class SelfServiceController extends ClientApiController
             'minimum' => ['memory' => PlanService::MIN_MEMORY, 'cpu' => PlanService::MIN_CPU, 'disk' => PlanService::MIN_DISK],
             'eggs' => $plan === null ? [] : $this->plans->eggs(),
             'curseforge' => $plan !== null && $this->curseforge->configured(),
+            // Da Catz box guard: room on the roomiest machine a new server could land on.
+            'box' => $plan === null ? null : app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class)->bestFreeForCreate($user),
         ]);
     }
 

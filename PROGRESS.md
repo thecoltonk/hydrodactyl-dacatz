@@ -128,3 +128,49 @@ Decisions:
 - If a node's daemon can't be reached, its servers count as not running (lenient:
   a down daemon shouldn't lock users out of other nodes).
 - Starting a stopped server with *restart* counts as a start.
+
+## Phase 3: Box guard and monitoring — done
+
+Settings: **Admin → Extensions → Box guard → Settings** (`/admin/dacatz/box-guard`),
+stored in the `settings` table under `settings::dacatz:box_guard:*`.
+
+- **Allocation guard** (`app/Dacatz/BoxGuard/`):
+  - RAM cap = machine RAM − reserve (default **3 GB**), never overcommitted.
+  - CPU cap = threads × 100% × ratio (default **3×**).
+  - Machine size comes from Wings `GET /api/system?v=2` (cached 10 min), or a
+    per-node override on the settings page, or the node's configured memory if
+    neither is available (CPU is then not enforced).
+  - Committed load: servers whose owner is on a **concurrent** plan count only
+    while running; all other servers count all the time (allocated). Servers
+    with "exclude from resource calculation" are skipped, as upstream does.
+  - Checked on self-service **create** (node selection skips full machines and
+    says why), **resize** (pencil, admins included; shrinking always allowed) and
+    every **start** (plugged into Phase 2's `StartGuard`, so websocket starts are
+    covered too).
+- **"How much is left"**: the create dialog shows the roomiest machine's free
+  RAM/CPU and caps its sliders to it; the resize dialog fetches
+  `GET /api/client/servers/{id}/dacatz/box` (owner or admin) and does the same.
+- **Live monitoring**: `dacatz:box-monitor` runs every minute (scheduled by the
+  provider; it does nothing while the extension is off). Per node it totals every
+  server's Wings stats and records host CPU %, RAM % and steal %, keeping two
+  hours of samples (shown on the settings page).
+  - Host numbers, best first: `/proc` when the node is marked "panel runs on this
+    machine" (the only source of **steal time**); `GET /api/system/utilization` on
+    daemons that have it (Pelican-style Wings; remembered as unsupported for an
+    hour on failure); otherwise derived from the servers' own usage.
+  - **Alerts via Wisard** (staff feed): machine hot (CPU ≥ 90%, RAM ≥ 90% or steal
+    ≥ 10% for 10 min) with a "back to normal" follow-up; server maxed (CPU ≥ 95% of
+    its limit for 15 min), optionally DMing the owner. All thresholds, durations
+    and the repeat cooldown (60 min) are configurable.
+
+Decisions:
+- Admin-area server create/edit keeps the stock node over-allocation checks only
+  (it's the override tool); such servers are still subject to the start check.
+  Turning box guard on with an already over-full node in allocated mode means
+  starts on that node are refused until something shrinks; the settings page
+  shows committed vs cap per node so this is visible before enabling.
+- "Server maxed" watches CPU only by default; RAM is an opt-in checkbox, because
+  a JVM sits near its heap all the time and would alert constantly.
+- Servers with CPU or RAM limit 0 (unlimited) add 0 to the committed totals.
+- The node override for "panel runs on this machine" keeps the code host-agnostic:
+  nothing assumes the panel and Wings share a box unless an admin ticks it.

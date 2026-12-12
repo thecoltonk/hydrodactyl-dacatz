@@ -3,9 +3,14 @@
 namespace Pterodactyl\Dacatz\Providers;
 
 use Illuminate\Routing\Router;
+use Illuminate\Console\Scheduling\Schedule;
+use Pterodactyl\Dacatz\Console\BoxMonitorCommand;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Pterodactyl\Dacatz\Power\StartGuard;
+use Pterodactyl\Dacatz\BoxGuard\BoxGuard;
+use Pterodactyl\Dacatz\BoxGuard\NodeCapacity;
+use Pterodactyl\Dacatz\BoxGuard\BoxGuardSettings;
 use Pterodactyl\Dacatz\Plans\PlanLimiter;
 use Pterodactyl\Dacatz\Daemon\ServerStates;
 use Pterodactyl\Dacatz\Extensions\ExtensionManager;
@@ -23,12 +28,22 @@ use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
  */
 class DacatzServiceProvider extends ServiceProvider
 {
+    private const COMMANDS = [
+        BoxMonitorCommand::class,
+    ];
+
     public function register(): void
     {
         $this->app->scoped(ExtensionManager::class);
         $this->app->scoped(ServerStates::class);
         $this->app->scoped(PlanLimiter::class);
         $this->app->scoped(StartGuard::class);
+        $this->app->scoped(BoxGuardSettings::class);
+        $this->app->scoped(NodeCapacity::class);
+        $this->app->scoped(BoxGuard::class);
+        $this->app->resolving(StartGuard::class, function (StartGuard $guard, $app) {
+            $guard->extend($app->make(BoxGuard::class));
+        });
 
         // Every power action passes the start checks (plan limits, box guard).
         $this->app->bind(WingsPower::class, GuardedWingsPowerRepository::class);
@@ -39,6 +54,14 @@ class DacatzServiceProvider extends ServiceProvider
     {
         $router->aliasMiddleware('extension', RequireExtension::class);
 
+        if ($this->app->runningInConsole()) {
+            $this->commands(self::COMMANDS);
+        }
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            // Each command returns straight away when its extension is off.
+            $schedule->command(BoxMonitorCommand::class)->everyMinute()->withoutOverlapping();
+        });
+
         $this->loadViewsFrom(resource_path('views/dacatz'), 'dacatz');
 
         // Registered during boot (not in a booted callback) so Laravel's route
@@ -47,6 +70,11 @@ class DacatzServiceProvider extends ServiceProvider
             Route::middleware(['web', 'auth.session', RequireTwoFactorAuthentication::class, AdminAuthenticate::class])
                 ->prefix('/admin/dacatz')
                 ->group(base_path('routes/dacatz/admin.php'));
+
+            Route::middleware(['api', RequireTwoFactorAuthentication::class, 'client-api', 'throttle:api.client'])
+                ->prefix('/api/client')
+                ->scopeBindings()
+                ->group(base_path('routes/dacatz/client.php'));
         }
     }
 }

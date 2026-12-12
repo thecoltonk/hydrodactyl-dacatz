@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 
+import BoxNotice from '@/components/dacatz/BoxNotice';
 import { useAccountExtension } from '@/lib/dacatz/extensions';
 
 import {
@@ -50,8 +51,11 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
     const navigate = useNavigate();
     const { mutate } = useSWRConfig();
     const left = remaining(info);
-    const maxRam = floorTo(gb(left.memory), 0.5);
-    const maxCpu = floorTo(cores(left.cpu), 0.5);
+    // Box guard: never offer more than the roomiest machine can take.
+    const boxMemory = info.box ? info.box.memory : Number.POSITIVE_INFINITY;
+    const boxCpu = info.box?.cpu ?? Number.POSITIVE_INFINITY;
+    const maxRam = floorTo(gb(Math.min(left.memory, boxMemory)), 0.5);
+    const maxCpu = floorTo(cores(Math.min(left.cpu, boxCpu)), 0.5);
     const maxDisk = Math.floor(gb(left.disk));
     const atCap =
         !isConcurrent(info) && (info.plan?.servers ?? 0) > 0 && info.used.servers >= (info.plan?.servers ?? 0);
@@ -172,11 +176,14 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
                     void create();
                 }}
             >
+                <BoxNotice box={info.box} creating />
                 {(atCap || tooSmall) && (
                     <p className='rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300'>
                         {atCap
                             ? `You've used all ${info.plan?.servers} servers in your plan. Delete one or ask for a bigger plan.`
-                            : 'Not enough left in your plan for another server. Shrink or delete one first.'}
+                            : boxMemory < 512 || boxCpu < 50
+                              ? 'The machines are full right now. Stop or shrink a server, or ask an admin.'
+                              : 'Not enough left in your plan for another server. Shrink or delete one first.'}
                     </p>
                 )}
                 <label className='flex flex-col gap-1.5 text-sm'>

@@ -9,3 +9,6 @@ use Pterodactyl\Dacatz\Http\Controllers\Admin;
 
 Route::get('/extensions', [Admin\ExtensionsController::class, 'index'])->name('admin.dacatz.extensions');
 Route::patch('/extensions', [Admin\ExtensionsController::class, 'update']);
+
+Route::get('/box-guard', [Admin\BoxGuardController::class, 'index'])->name('admin.dacatz.box-guard');
+Route::patch('/box-guard', [Admin\BoxGuardController::class, 'update']);
