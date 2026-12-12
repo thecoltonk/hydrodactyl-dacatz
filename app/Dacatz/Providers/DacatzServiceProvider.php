@@ -41,6 +41,7 @@ class DacatzServiceProvider extends ServiceProvider
         $this->app->scoped(BoxGuardSettings::class);
         $this->app->scoped(NodeCapacity::class);
         $this->app->scoped(BoxGuard::class);
+        $this->app->scoped(\Pterodactyl\Dacatz\Cord\CordSettings::class);
         $this->app->resolving(StartGuard::class, function (StartGuard $guard, $app) {
             $guard->extend($app->make(BoxGuard::class));
         });

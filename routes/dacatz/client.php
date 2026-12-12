@@ -16,4 +16,10 @@ Route::group([
 ], function () {
     // How much of the node's machine is left (box guard), for the resize dialog.
     Route::get('/box', [Client\BoxController::class, 'server'])->middleware(['extension:box_guard', 'throttle:30,1,dacatz-box']);
+
+    // Cord: Minecraft <-> Discord chat bridge (Simple Discord Link).
+    Route::group(['prefix' => '/cord', 'middleware' => 'extension:cord'], function () {
+        Route::get('/', [Client\CordController::class, 'show']);
+        Route::put('/', [Client\CordController::class, 'update'])->middleware('throttle:10,1,dacatz-cord');
+    });
 });

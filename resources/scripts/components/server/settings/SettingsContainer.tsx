@@ -10,6 +10,7 @@ import FlashMessageRender from '@/components/FlashMessageRender';
 import ServerHeader from '@/components/server/header/ServerHeader';
 import ReinstallServerBox from '@/components/server/settings/ReinstallServerBox';
 import { Button } from '@/components/ui/button';
+import CordBox from '@/components/dacatz/CordBox';
 
 import { ip } from '@/lib/formatters';
 
@@ -44,6 +45,7 @@ const SettingsContainer = () => {
                 <Can action={'settings.reinstall'}>
                     <ReinstallServerBox />
                 </Can>
+                <CordBox />
                 <TitledGreyBox title={'Debug Information'}>
                     <div className={`flex items-center justify-between text-sm`}>
                         <p>Node</p>

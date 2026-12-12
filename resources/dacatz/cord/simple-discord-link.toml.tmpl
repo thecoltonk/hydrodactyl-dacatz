@@ -1,6 +1,7 @@
 # Cord template (hydrodactyl-dacatz). Based on Da Catz SDLink config, configVersion 37.
 # {{CORD_BOT_TOKEN}}: plain token from panel admin settings; SDLink encrypts it on first load.
 # {{CORD_STATUS_INTERVAL}} / {{CORD_TOPIC_UPDATES}}: 30 / true on the primary server only, 0 / false on the rest.
+# {{CORD_START_STOP_NAME}}: "Server", or the server's name when the admin turns that on.
 
 #General Mod Config
 [general]
@@ -146,13 +147,13 @@
 	#How messages relayed from discord that are replies to other messages are formatted. Supports MiniMessage formatting
 	mcReplyFormatting = "    <b>┌────<reset> %color%@%replier_name%%end_color% <gray>%message_summary%<newline><reset>"
 	#Server Starting Message
-	serverStarting = "*Server is starting...*"
+	serverStarting = "*{{CORD_START_STOP_NAME}} is starting...*"
 	#Server Started Message
-	serverStarted = "**Server is online**"
+	serverStarted = "**{{CORD_START_STOP_NAME}} is online**"
 	#Server Stopping Message
-	serverStopping = "*Server is stopping...*"
+	serverStopping = "*{{CORD_START_STOP_NAME}} is stopping...*"
 	#Server Stopped Message
-	serverStopped = "**Server is offline**"
+	serverStopped = "**{{CORD_START_STOP_NAME}} is offline**"
 	#Player Joined Message. Use %player% to display the player name
 	playerJoined = "**%player%** joined the server"
 	#Player Left Message. Use %player% to display the player name

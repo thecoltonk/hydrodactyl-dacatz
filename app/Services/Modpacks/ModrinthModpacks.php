@@ -215,6 +215,15 @@ class ModrinthModpacks
         return 'hydrodactyl/' . config('app.version', 'unknown') . ' modpack-installer (hydrodactyl.dev)';
     }
 
+    /**
+     * A cached GET against the Modrinth API (same client, User-Agent and error
+     * handling as the installer). Used by Da Catz additions (Cord, auto-optimize).
+     */
+    public function api(string $path, array $query = []): array
+    {
+        return $this->get($path, $query);
+    }
+
     private function get(string $path, array $query = []): array
     {
         $key = 'modpacks:modrinth:' . sha1($path . '?' . http_build_query($query));

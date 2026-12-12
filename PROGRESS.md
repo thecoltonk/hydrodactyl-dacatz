@@ -174,3 +174,60 @@ Decisions:
 - Servers with CPU or RAM limit 0 (unlimited) add 0 to the committed totals.
 - The node override for "panel runs on this machine" keeps the code host-agnostic:
   nothing assumes the panel and Wings share a box unless an admin ticks it.
+
+## Phase 4: Cord (SDLink Minecraft ↔ Discord) — done
+
+Settings: **Admin → Extensions → Cord → Settings** (`/admin/dacatz/cord`),
+stored under `settings::dacatz:cord:*`. Per server: **Settings page → "Cord:
+Discord chat bridge"** box (owner or admin, Fabric/Quilt/Forge/NeoForge servers).
+
+- Template moved to `resources/dacatz/cord/simple-discord-link.toml.tmpl`.
+  Placeholders filled by `app/Dacatz/Cord/CordConfig.php`:
+  - `{{CORD_BOT_TOKEN}}`: plain token from the admin page, stored encrypted with
+    `APP_KEY` (never shown back; leaving the field empty keeps it, a checkbox
+    removes it). Not in the repo.
+  - `{{CORD_CHAT_CHANNEL_ID}}` / `{{CORD_SERVER_NAME}}`: admin default (name
+    defaults to "Da Catz") with a per-server override.
+  - `{{CORD_STATUS_INTERVAL}}` / `{{CORD_TOPIC_UPDATES}}`: 30 / true on the
+    admin-picked primary server, 0 / false everywhere else (one primary, since
+    there is one bot token).
+  - New `{{CORD_START_STOP_NAME}}` in the four start/stop messages: "Server", or
+    the server's name when the admin turns on **"Include the server's name"**
+    (default **off**, per the open question). Uses the per-server Cord name
+    override if set, else the panel server name.
+  - Values are escaped as TOML strings.
+- Turning Cord on (`CordJob`, queued): detect loader from egg features and
+  Minecraft version from the egg variables (`MINECRAFT_VERSION`/`MC_VERSION`/
+  `VERSION`; "latest" resolves to the newest Modrinth release), ask Modrinth for
+  SDLink versions for that loader + version through the modpack installer's
+  client (`ModrinthModpacks::api()`, new thin public wrapper), prefer the
+  Universal build and release builds, only accept `cdn.modrinth.com` jars,
+  daemon-pull it into `/mods`, write the config, restart **only if the server is
+  running**. Turning it off deletes the jar and config and restarts if running.
+  Changing the channel/name rewrites the config only (applies on next restart).
+- Saving the admin page re-renders the config on every server with Cord on.
+- Daemon calls go through `app/Dacatz/Daemon/ServerFiles.php` (extends the
+  modpack installer's `ModpackDaemon`), so Wings and Elytra both work.
+- Activity log entries: `server:cord.enabled|disabled|updated`.
+- Tests: `tests/Integration/Dacatz/CordTest.php` (10 tests, Modrinth faked with
+  `Http::fake`, daemon faked with an in-memory `FakeServerFiles`).
+
+Decisions / things I could not verify (no network to Modrinth or the SDLink
+docs from this sandbox):
+- **Modrinth project slug** defaults to `sdlink`, and the **config path** to
+  `config/simple-discord-link.toml` (what HANDOFF says). Both are editable under
+  *Advanced* on the Cord admin page, so if either is wrong it's a settings fix,
+  not a code change. Worth checking against the SDLink docs before turning it on.
+- **Relay System**: the template has no relay section, so SDLink keeps its
+  default (off). I didn't add one because I couldn't confirm its key names, and a
+  wrong section could make SDLink rewrite the file.
+- Only mod loaders are supported (HANDOFF says "drop it in /mods"); Paper/Spigot
+  servers get "Cord needs a Fabric, Quilt, Forge or NeoForge server."
+- If `/mods` already has an SDLink jar that Cord didn't put there (e.g. from the
+  modpack), Cord refuses with a clear message instead of adding a second copy.
+- Subusers can't manage Cord (owner/admin only), same as the box endpoint.
+- Turning the extension off hides the box and API but doesn't strip the mod from
+  servers that have it; owners/admins turn it off per server first.
+
+Checks: `pnpm build` OK; `tsc` no new errors; PHPUnit 740 tests, same 5 known
+failures as the baseline.
