@@ -36,6 +36,8 @@ class WebsocketController extends ClientApiController
         }
 
         $permissions = $this->permissionsService->handle($server, $user);
+        // Da Catz: guarded starts (plan limits, box guard) go through the power endpoint.
+        $permissions = app(\Pterodactyl\Dacatz\Power\StartGuard::class)->websocketPermissions($server, $permissions);
 
         $node = $server->node;
         if (!is_null($server->transfer)) {

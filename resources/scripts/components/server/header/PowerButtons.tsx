@@ -9,6 +9,7 @@ import type { PowerAction } from '@/components/server/console/ServerConsoleConta
 import { Button } from '@/components/ui/button';
 
 import { ServerContext } from '@/state/server';
+import { sendPowerAction } from '@/lib/dacatz/power';
 
 interface PowerButtonProps {
     className?: string;
@@ -18,6 +19,7 @@ const PowerButtons = ({ className }: PowerButtonProps) => {
     const [open, setOpen] = useState(false);
     const status = ServerContext.useStoreState((state) => state.status.value);
     const instance = ServerContext.useStoreState((state) => state.socket.instance);
+    const uuid = ServerContext.useStoreState((state) => state.server.data?.uuid);
 
     const killable = status === 'stopping';
     const onButtonClick = (
@@ -31,15 +33,18 @@ const PowerButtons = ({ className }: PowerButtonProps) => {
         }
 
         if (instance) {
-            if (action === 'start') {
-                toast.success('Your server is starting!');
-            } else if (action === 'restart') {
-                toast.success('Your server is restarting.');
-            } else {
-                toast.success('Your server is being stopped.');
-            }
             setOpen(false);
-            instance.send('set state', action === 'kill-confirmed' ? 'kill' : action);
+            const signal = action === 'kill-confirmed' ? 'kill' : action;
+            sendPowerAction(uuid, signal, instance).then((sent) => {
+                if (!sent) return;
+                if (action === 'start') {
+                    toast.success('Your server is starting!');
+                } else if (action === 'restart') {
+                    toast.success('Your server is restarting.');
+                } else {
+                    toast.success('Your server is being stopped.');
+                }
+            });
         }
     };
 

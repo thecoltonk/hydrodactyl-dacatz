@@ -20,9 +20,13 @@ export interface PlanEgg {
     nest: string;
 }
 
+export type PlanLimitMode = 'allocated' | 'concurrent';
+
 export interface UserPlanInfo {
-    plan: (PlanResources & { servers: number }) | null;
+    plan: (PlanResources & { servers: number; mode?: PlanLimitMode }) | null;
     used: PlanResources & { servers: number };
+    /** Concurrent plans: RAM/CPU of the servers running right now. */
+    running?: { memory: number; cpu: number; servers: number } | null;
     minimum: PlanResources;
     eggs: PlanEgg[];
     /** Whether CurseForge modpacks are available (API key set). */
@@ -58,10 +62,21 @@ export const createPlanServer = async (body: {
 export const deletePlanServer = (uuid: string, confirmName: string) =>
     http.delete(`/api/client/servers/${uuid}/self-service`, { data: { confirm_name: confirmName } });
 
-/** What's left in the plan, optionally giving back one server's current size (when resizing it). */
+export const isConcurrent = (info: UserPlanInfo | undefined): boolean => info?.plan?.mode === 'concurrent';
+
+/**
+ * The most one server can get, optionally giving back that server's current
+ * size (when resizing it). Concurrent plans: any one server can use the whole
+ * plan's RAM/CPU (what's running at once is checked on start); storage always
+ * counts every server.
+ */
 export const remaining = (info: UserPlanInfo, giveBack?: PlanResources): PlanResources => ({
-    memory: Math.max(0, (info.plan?.memory ?? 0) - info.used.memory + (giveBack?.memory ?? 0)),
-    cpu: Math.max(0, (info.plan?.cpu ?? 0) - info.used.cpu + (giveBack?.cpu ?? 0)),
+    memory: isConcurrent(info)
+        ? (info.plan?.memory ?? 0)
+        : Math.max(0, (info.plan?.memory ?? 0) - info.used.memory + (giveBack?.memory ?? 0)),
+    cpu: isConcurrent(info)
+        ? (info.plan?.cpu ?? 0)
+        : Math.max(0, (info.plan?.cpu ?? 0) - info.used.cpu + (giveBack?.cpu ?? 0)),
     disk: Math.max(0, (info.plan?.disk ?? 0) - info.used.disk + (giveBack?.disk ?? 0)),
 });
 

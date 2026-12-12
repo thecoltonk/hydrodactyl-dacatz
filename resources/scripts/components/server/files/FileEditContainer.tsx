@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { encodePathSegments } from '@/helpers';
 import useFlash from '@/plugins/useFlash';
 import { ServerContext } from '@/state/server';
+import { sendPowerAction } from '@/lib/dacatz/power';
 
 const Editor = lazy(() => import('@/components/elements/editor/Editor'));
 
@@ -106,12 +107,11 @@ const FileEditContainer = () => {
     const saveAndRestart = async (name?: string) => {
         try {
             await save(name);
-            if (instance) {
+            if (instance && (await sendPowerAction(uuid, 'restart', instance))) {
                 // they'll stack immediately, so this'll ease that
                 setTimeout(() => {
                     toast.success('Your server is restarting.');
                 }, 500);
-                instance.send('set state', 'restart');
             }
         } catch (error) {
             console.error(error);

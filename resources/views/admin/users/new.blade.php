@@ -152,6 +152,21 @@
                             <p class="text-muted"><small>0 = no limit</small></p>
                         </div>
                     </div>
+                    <div class="row">
+                        <div class="form-group col-md-4">
+                            <label class="control-label">Limit mode</label>
+                            <select name="plan_limit_mode" class="form-control">
+                                <option value="allocated" {{ (old('plan_limit_mode', 'allocated')) !== 'concurrent' ? 'selected="selected"' : '' }}>Allocated: all their servers must fit</option>
+                                <option value="concurrent" {{ (old('plan_limit_mode', 'allocated')) === 'concurrent' ? 'selected="selected"' : '' }}>Concurrent: unlimited servers, running ones must fit</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <p class="text-muted" style="margin-top: 25px;"><small>
+                                Concurrent: starting a server checks that the RAM/CPU of everything already running plus that
+                                server fits; if not, they stop something first. Max servers is ignored. Storage always counts every server.
+                            </small></p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

@@ -83,3 +83,48 @@ Decisions:
   because plans also scope other extensions (and Phase 2 limit modes).
 - Marketplace installer, mod collections and CurseForge aren't in the handoff's
   list, so they aren't behind a switch.
+
+## Phase 2: Plan limit modes — done
+
+- `user_plans.limit_mode`: **allocated** (default, the old behaviour) or
+  **concurrent**. Picked on Admin → Users → user → Server Plan (and on the
+  create-user form).
+- `app/Dacatz/Plans/PlanLimiter.php` enforces it:
+  - **Create** (self-service): allocated = old totals check. Concurrent = any
+    number of servers, each at most the whole plan's RAM/CPU; disk counts every
+    server.
+  - **Resize** (server-list pencil): same rules; resizing a *running* server in
+    concurrent mode also needs room among what's running.
+  - **Start**: concurrent = RAM/CPU of the owner's running servers plus this one
+    must fit, otherwise 409 "Stop something first: …". Allocated = refused if the
+    owner's servers add up to more than the plan (e.g. the plan was shrunk, or an
+    admin made extra servers for them). Disk over the plan blocks starts in both
+    modes.
+- **One hook for every start**: the Wings and Elytra `DaemonPowerRepository` are
+  bound to guarded subclasses (`app/Dacatz/Power/`), so the HTTP power endpoint,
+  schedules, modpack restarts and `p:server:bulk-power` all pass `StartGuard`.
+  Restarting a server that's already running isn't checked (nothing changes).
+- **Console can't bypass it**: for guarded servers the websocket token leaves out
+  `control.start`/`control.restart` (`*` is expanded first), and the frontend
+  sends start/restart through the HTTP power endpoint everywhere it used the
+  websocket (power buttons, Ctrl-K, EULA/Java/GSL prompts, save-and-restart).
+  A refused start shows the reason as a toast.
+- Running state comes from each node's daemon (`GET /api/servers`, one call per
+  node, cached 10 s). A server the panel just started counts as running for 45 s
+  so two quick starts can't both squeeze in.
+- Dashboard: concurrent plans show "RAM running / CPU running" meters plus total
+  storage, and the create/resize sliders allow up to the whole plan per server.
+
+Decisions:
+- **"Applies to admins' own plans too"**: an admin with a plan is limited on
+  servers *they own* (resize via the pencil, start). Admins still resize other
+  people's servers freely, and creating servers from the admin area isn't plan-
+  checked (it's the override tool); the start check still applies to the owner.
+- Starts are checked against the **owner's** plan whoever presses start, admins
+  included. To override, an admin changes the plan.
+- Concurrent mode ignores "Max servers" (handoff: unlimited servers).
+- Plan limits only apply while the **Resource plans** extension is on for the
+  owner. With it off, nobody is limited by plans.
+- If a node's daemon can't be reached, its servers count as not running (lenient:
+  a down daemon shouldn't lock users out of other nodes).
+- Starting a stopped server with *restart* counts as a start.

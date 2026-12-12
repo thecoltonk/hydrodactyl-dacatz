@@ -45,6 +45,7 @@ class UserPlanController extends Controller
             'cpu' => (int) round((float) $data['plan_cpu_cores'] * 100),
             'disk' => (int) round((float) $data['plan_disk_gb'] * 1024),
             'servers' => (int) ($data['plan_servers'] ?? 0),
+            'limit_mode' => $data['plan_limit_mode'] ?? UserPlan::MODE_ALLOCATED,
         ]);
 
         return true;
@@ -58,6 +59,7 @@ class UserPlanController extends Controller
             'plan_cpu_cores' => ['required_if:plan_enabled,1', 'nullable', 'numeric', 'min:0.5', 'max:512'],
             'plan_disk_gb' => ['required_if:plan_enabled,1', 'nullable', 'numeric', 'min:1', 'max:10240'],
             'plan_servers' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'plan_limit_mode' => ['nullable', 'in:' . UserPlan::MODE_ALLOCATED . ',' . UserPlan::MODE_CONCURRENT],
         ];
     }
 }

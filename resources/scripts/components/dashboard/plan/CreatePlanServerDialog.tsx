@@ -10,6 +10,7 @@ import {
     cores,
     createPlanServer,
     gb,
+    isConcurrent,
     getPlanModpackVersions,
     remaining,
     searchPlanModpacks,
@@ -52,7 +53,8 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
     const maxRam = floorTo(gb(left.memory), 0.5);
     const maxCpu = floorTo(cores(left.cpu), 0.5);
     const maxDisk = Math.floor(gb(left.disk));
-    const atCap = (info.plan?.servers ?? 0) > 0 && info.used.servers >= (info.plan?.servers ?? 0);
+    const atCap =
+        !isConcurrent(info) && (info.plan?.servers ?? 0) > 0 && info.used.servers >= (info.plan?.servers ?? 0);
 
     const [mode, setMode] = useState<'game' | 'modpack'>('game');
     const modpacksEnabled = useAccountExtension('modpacks');

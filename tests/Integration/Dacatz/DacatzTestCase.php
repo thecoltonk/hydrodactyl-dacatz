@@ -31,6 +31,17 @@ abstract class DacatzTestCase extends ClientApiIntegrationTestCase
         parent::tearDown();
     }
 
+    protected function fakeStates(): FakeServerStates
+    {
+        $fake = new FakeServerStates();
+        $this->app->instance(\Pterodactyl\Dacatz\Daemon\ServerStates::class, $fake);
+        // Services resolved earlier keep the old instance; drop them.
+        $this->app->forgetInstance(\Pterodactyl\Dacatz\Plans\PlanLimiter::class);
+        $this->app->forgetInstance(\Pterodactyl\Dacatz\Power\StartGuard::class);
+
+        return $fake;
+    }
+
     /** @param int[] $plans */
     protected function setExtension(string $key, bool $enabled, string $scope = 'everyone', array $plans = []): void
     {

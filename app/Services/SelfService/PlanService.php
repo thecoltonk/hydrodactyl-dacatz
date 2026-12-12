@@ -168,7 +168,8 @@ class PlanService
         }
 
         return self::locked(function () use ($plan, $user, $name, $eggId, $memory, $cpu, $disk, $template) {
-            $this->assertFits($plan, $user, $memory, $cpu, $disk);
+            // Da Catz: allocated or concurrent plan limits.
+            app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->assertCreate($plan, $user, $memory, $cpu, $disk);
 
             $egg = Egg::query()->with('variables')->find($eggId);
             if ($egg === null) {

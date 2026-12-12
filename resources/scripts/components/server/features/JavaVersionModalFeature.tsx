@@ -12,11 +12,12 @@ import {
 } from '@/components/elements/DropdownMenu';
 import Modal from '@/components/elements/Modal';
 import Spinner from '@/components/elements/Spinner';
-import { SocketEvent, SocketRequest } from '@/components/server/events';
+import { SocketEvent } from '@/components/server/events';
 import { Button } from '@/components/ui/button';
 import useFlash from '@/plugins/useFlash';
 import useWebsocketEvent from '@/plugins/useWebsocketEvent';
 import { ServerContext } from '@/state/server';
+import { sendPowerAction } from '@/lib/dacatz/power';
 
 // FIXME: use regex
 const MATCH_ERRORS = [
@@ -66,7 +67,7 @@ const JavaVersionModalFeature = () => {
         setSelectedDockerImage(uuid, selectedVersion)
             .then(() => {
                 if (status === 'offline' && instance) {
-                    instance.send(SocketRequest.SET_STATE, 'restart');
+                    sendPowerAction(uuid, 'restart', instance);
                 }
                 setVisible(false);
             })

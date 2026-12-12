@@ -41,8 +41,13 @@ class SelfServiceController extends ClientApiController
                 'cpu' => $plan->cpu,
                 'disk' => $plan->disk,
                 'servers' => $plan->servers,
+                'mode' => $plan->limit_mode,
             ],
             'used' => $this->plans->usage($user),
+            // Concurrent plans: what's running right now counts against RAM/CPU.
+            'running' => $plan !== null && $plan->isConcurrent()
+                ? app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->runningUsage($user)
+                : null,
             'minimum' => ['memory' => PlanService::MIN_MEMORY, 'cpu' => PlanService::MIN_CPU, 'disk' => PlanService::MIN_DISK],
             'eggs' => $plan === null ? [] : $this->plans->eggs(),
             'curseforge' => $plan !== null && $this->curseforge->configured(),
