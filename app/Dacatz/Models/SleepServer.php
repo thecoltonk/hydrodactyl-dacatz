@@ -16,6 +16,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $sleeping
  * @property CarbonImmutable|null $slept_at
  * @property CarbonImmutable|null $woke_at
+ * @property bool|null $wake_on_join null = plan / admin default
+ * @property CarbonImmutable|null $doorbell_listed_at last time the doorbell was told to hold its port
+ * @property CarbonImmutable|null $last_join_wake_at
+ * @property array|null $join_attempts recent wake attempts: [{at, player}]
+ * @property CarbonImmutable|null $doorbell_paused_until
  * @property Server $server
  */
 class SleepServer extends Model
@@ -32,6 +37,11 @@ class SleepServer extends Model
         'sleeping' => 'boolean',
         'slept_at' => 'immutable_datetime',
         'woke_at' => 'immutable_datetime',
+        'wake_on_join' => 'boolean',
+        'doorbell_listed_at' => 'immutable_datetime',
+        'last_join_wake_at' => 'immutable_datetime',
+        'join_attempts' => 'array',
+        'doorbell_paused_until' => 'immutable_datetime',
     ];
 
     protected $attributes = ['sleeping' => false];

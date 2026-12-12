@@ -7,6 +7,7 @@ use Pterodactyl\Facades\Activity;
 use Illuminate\Http\JsonResponse;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Dacatz\Sleep\SleepPolicy;
+use Pterodactyl\Dacatz\Doorbell\Doorbell;
 use Pterodactyl\Dacatz\Sleep\PlayerCounter;
 use Pterodactyl\Dacatz\Sleep\SleepSettings;
 use Pterodactyl\Dacatz\Models\SleepServer;
@@ -19,7 +20,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class SleepController extends ClientApiController
 {
-    public function __construct(private SleepPolicy $policy, private SleepSettings $settings, private PlayerCounter $players)
+    public function __construct(
+        private SleepPolicy $policy,
+        private SleepSettings $settings,
+        private PlayerCounter $players,
+        private Doorbell $doorbell,
+    )
     {
         parent::__construct();
     }
@@ -37,14 +43,23 @@ class SleepController extends ClientApiController
         $data = $request->validate([
             'mode' => 'required|in:plan,on,off',
             'minutes' => 'nullable|integer|min:' . $this->settings->minMinutes() . '|max:' . SleepSettings::MAX_MINUTES,
+            'wake_on_join' => 'sometimes|nullable|boolean',
         ]);
 
         $row = SleepServer::query()->firstOrNew(['server_id' => $server->id]);
         $row->enabled = ['plan' => null, 'on' => true, 'off' => false][$data['mode']];
         $row->minutes = $data['minutes'] ?? null;
         $row->empty_since = null;
+        // Wake on join: only touched when sent, and only while the doorbell is available.
+        if (array_key_exists('wake_on_join', $data) && $this->doorbell->allowed($server)) {
+            $row->wake_on_join = $data['wake_on_join'] === null ? null : (bool) $data['wake_on_join'];
+        }
         $row->save();
-        Activity::event('server:sleep.updated')->property(['mode' => $data['mode'], 'minutes' => $row->minutes])->log();
+        Activity::event('server:sleep.updated')->property(array_filter([
+            'mode' => $data['mode'],
+            'minutes' => $row->minutes,
+            'wake_on_join' => array_key_exists('wake_on_join', $data) ? $row->wake_on_join : null,
+        ], fn ($v) => $v !== null))->log();
 
         return new JsonResponse($this->payload($server, $row));
     }
@@ -66,6 +81,12 @@ class SleepController extends ClientApiController
             'sleeping' => (bool) $row?->sleeping,
             'slept_at' => $row?->slept_at?->toAtomString(),
             'empty_since' => $row?->empty_since?->toAtomString(),
+            'doorbell' => $this->doorbell->allowed($server) ? [
+                'wake_on_join' => $this->doorbell->wakeOnJoin($server, $row),
+                'choice' => $row?->wake_on_join,
+                'paused_until' => $this->doorbell->paused($row) ? $row->doorbell_paused_until->toAtomString() : null,
+                'listening' => $this->doorbell->covers($server, $row),
+            ] : null,
         ];
     }
 

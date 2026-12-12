@@ -15,6 +15,7 @@ final class Feature
     public const BOX_GUARD = 'box_guard';
     public const AUTO_OPTIMIZE = 'auto_optimize';
     public const AUTO_SLEEP = 'auto_sleep';
+    public const DOORBELL = 'doorbell';
 
     /**
      * name, description, and whether access can be limited to some plans.
@@ -59,6 +60,11 @@ final class Feature
         self::AUTO_SLEEP => [
             'name' => 'Auto-sleep',
             'description' => 'Stops empty Minecraft servers after a while; wake them from the panel or Discord.',
+            'per_plan' => true,
+        ],
+        self::DOORBELL => [
+            'name' => 'Wake on join (doorbell)',
+            'description' => 'A small daemon on each node holds sleeping servers\' ports, shows "sleeping" in the server list, and wakes the server when someone joins. Needs Auto-sleep.',
             'per_plan' => true,
         ],
     ];

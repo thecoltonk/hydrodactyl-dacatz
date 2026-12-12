@@ -45,6 +45,13 @@ class ExtensionsController extends Controller
         }
         $data = $request->validate($rules);
 
+        // Wake on join only makes sense on top of auto-sleep.
+        $warning = null;
+        if (($data['extensions'][Feature::DOORBELL]['enabled'] ?? false) && !($data['extensions'][Feature::AUTO_SLEEP]['enabled'] ?? false)) {
+            $data['extensions'][Feature::DOORBELL]['enabled'] = false;
+            $warning = 'Wake on join needs Auto-sleep, so it was left off. Turn on Auto-sleep first.';
+        }
+
         foreach (Feature::keys() as $key) {
             $row = $data['extensions'][$key] ?? [];
             $this->extensions->save(
@@ -56,6 +63,9 @@ class ExtensionsController extends Controller
         }
 
         $this->alert->success('Extensions saved.')->flash();
+        if ($warning !== null) {
+            $this->alert->warning($warning)->flash();
+        }
 
         return redirect()->route('admin.dacatz.extensions');
     }
@@ -68,7 +78,7 @@ class ExtensionsController extends Controller
     private function settingsLinks(): array
     {
         $links = ['wisard' => route('admin.settings.discord')];
-        foreach (['box_guard' => 'admin.dacatz.box-guard', 'cord' => 'admin.dacatz.cord', 'auto_optimize' => 'admin.dacatz.optimize', 'auto_sleep' => 'admin.dacatz.sleep'] as $key => $name) {
+        foreach (['box_guard' => 'admin.dacatz.box-guard', 'cord' => 'admin.dacatz.cord', 'auto_optimize' => 'admin.dacatz.optimize', 'auto_sleep' => 'admin.dacatz.sleep', 'doorbell' => 'admin.dacatz.doorbell'] as $key => $name) {
             if (\Illuminate\Support\Facades\Route::has($name)) {
                 $links[$key] = route($name);
             }

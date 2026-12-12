@@ -76,6 +76,10 @@ class SleepMonitor
         }
 
         $online = $this->players->online($server);
+        if ($online > 0 && !empty($row?->join_attempts)) {
+            // Whoever rang the doorbell showed up: those attempts weren't abuse.
+            $row->forceFill(['join_attempts' => null])->save();
+        }
         if ($online === null || $online > 0) {
             // Busy, or we can't tell: never put a server to sleep on a guess.
             $this->clear($row);

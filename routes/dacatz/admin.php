@@ -21,3 +21,10 @@ Route::patch('/optimize', [Admin\OptimizeController::class, 'update']);
 
 Route::get('/sleep', [Admin\SleepController::class, 'index'])->name('admin.dacatz.sleep');
 Route::patch('/sleep', [Admin\SleepController::class, 'update']);
+
+// Wake on join (doorbell), under Auto-sleep.
+Route::get('/sleep/doorbell', [Admin\DoorbellController::class, 'index'])->name('admin.dacatz.doorbell');
+Route::patch('/sleep/doorbell', [Admin\DoorbellController::class, 'update']);
+Route::post('/sleep/doorbell/nodes/{node:id}/token', [Admin\DoorbellController::class, 'token'])->name('admin.dacatz.doorbell.token');
+Route::delete('/sleep/doorbell/nodes/{node:id}', [Admin\DoorbellController::class, 'destroy'])->name('admin.dacatz.doorbell.destroy');
+Route::post('/sleep/doorbell/paused/{row}', [Admin\DoorbellController::class, 'unpause'])->name('admin.dacatz.doorbell.unpause');

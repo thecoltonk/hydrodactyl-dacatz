@@ -16,6 +16,8 @@
 @section('content')
   <div class="row">
     <div class="col-xs-12">
+      <p><a href="{{ route('admin.dacatz.doorbell') }}" class="btn btn-sm btn-default"><i class="fa fa-bell"></i> Wake on join (doorbell)</a></p>
+
       @unless($enabled)
         <div class="alert alert-warning">
           Auto-sleep is switched off under <a href="{{ route('admin.dacatz.extensions') }}">Extensions</a>: no server is put to sleep until you turn it on.

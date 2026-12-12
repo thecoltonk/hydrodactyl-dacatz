@@ -17,6 +17,13 @@ export interface SleepState {
     sleeping: boolean;
     slept_at: string | null;
     empty_since: string | null;
+    /** Wake on join; null when the doorbell isn't available for this server. */
+    doorbell: {
+        wake_on_join: boolean;
+        choice: boolean | null;
+        paused_until: string | null;
+        listening: boolean;
+    } | null;
 }
 
 const url = (uuid: string) => `/api/client/servers/${uuid}/dacatz/sleep`;
@@ -28,5 +35,16 @@ export const useSleep = (uuid: string | undefined, enabled: boolean) =>
         { revalidateOnFocus: true },
     );
 
-export const updateSleep = async (uuid: string, mode: SleepMode, minutes: number | null): Promise<SleepState> =>
-    (await http.put(url(uuid), { mode, minutes })).data as SleepState;
+export const updateSleep = async (
+    uuid: string,
+    mode: SleepMode,
+    minutes: number | null,
+    wakeOnJoin?: boolean,
+): Promise<SleepState> =>
+    (
+        await http.put(url(uuid), {
+            mode,
+            minutes,
+            ...(wakeOnJoin === undefined ? {} : { wake_on_join: wakeOnJoin }),
+        })
+    ).data as SleepState;

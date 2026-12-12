@@ -374,3 +374,170 @@ upload commits, so it couldn't fast-forward) and pushed. Work continues on `daca
    showed a plain tick; left as is.)
 2. Server Settings cards no longer get clipped: the column is
    `w-full flex flex-col gap-8 *:shrink-0`.
+
+## Part B: wake on join ("doorbell") — done
+
+Feature flag `doorbell` (Extensions; off by default, per-plan). The Extensions
+save refuses to turn it on while Auto-sleep is off (it stays off and a warning is
+flashed), and every check also requires Auto-sleep for the server's owner.
+
+### Daemon: `dacatz-doorbell/` (Go, stdlib only)
+
+- `protocol.go`: VarInt/String, packet framing (length capped at 4096), handshake,
+  Login Start (name must be 1–16 of `[A-Za-z0-9_]`), status JSON, pong, login
+  Disconnect.
+- `doorbell.go`: one listener per sleeping server. `Sync` binds new servers, drops
+  removed ones, rebinds on an address change and updates MOTDs. A status ping
+  answers with the panel's MOTD, version "Sleeping", the client's own protocol
+  number and 0/0 players, then answers the ping. **It never calls the panel.** A login
+  (or a 1.20.5+ transfer) reads the name, **closes the listener first**, then
+  calls the panel's wake, then sends the Disconnect ("Waking up, rejoin in about a
+  minute", or the panel's reason) and closes. A legacy `0xFE` ping, a malformed
+  packet, or an oversized one gets the connection closed with no reply. Every
+  connection has a 5 s deadline.
+- After a release (by the panel or by a join) the port stays free for 3 minutes even
+  if the panel still lists the server, so a starting server can bind it. If the
+  wake is refused or the panel can't be reached, the port is taken back straight away.
+- `api.go`: local API with `POST /release {uuid}` (synchronous: the socket is closed
+  before it answers) and `GET /health`. Auth is a Bearer "release key" the panel
+  sends with every poll, so a key reset reaches the daemon within one poll; until it
+  has one it answers 503. Bodies are capped at 4 KB. TLS is optional (`tls_cert`/`tls_key`).
+- `panel.go`, `main.go`: polls `GET /api/remote/dacatz/doorbell/servers` every 12 s
+  (configurable, at least 5), reporting ports held, API port, scheme and version. A
+  panel outage keeps the current listeners. **A 401/403 drops every listener**,
+  because a reset or removed token means the panel can no longer release them.
+  Graceful shutdown on SIGTERM.
+- Config: `/etc/dacatz-doorbell/config.json` (`panel_url`, `token`, `api_host` =
+  0.0.0.0, `api_port` = 8091, `poll_seconds` = 12).
+- Systemd unit: `dacatz-doorbell.service`. It runs as a `dacatz-doorbell` system
+  user with `ProtectSystem=strict`, `MemoryMax=64M`, and `CAP_NET_BIND_SERVICE` for
+  low ports.
+- `make build` produces static binaries (`CGO_ENABLED=0`, `-s -w`, about 6.5 MB) for
+  linux amd64 and arm64 into `storage/app/dacatz/doorbell/`, which is gitignored, so
+  binaries are never committed. `make test` runs the race-enabled tests.
+- Tests: `protocol_test.go` covers VarInt known values and limits, String round
+  trips and limits, handshake, Login Start, status response JSON, pong and login
+  Disconnect framing. `doorbell_test.go` runs over loopback:
+  - a status ping never wakes the server;
+  - a login frees the port before the wake call;
+  - a refused wake or a panel outage kicks the player and rebinds the port;
+  - junk and legacy pings are ignored;
+  - sync adds, removes and updates servers, and skips busy ports;
+  - the release API covers auth, the 503 state and the freed port;
+  - the hold expires;
+  - the panel client and config loading.
+
+  Both `go test -race` and `go vet` pass.
+
+### Panel
+
+- Migration `000006`:
+  - creates `dacatz_doorbell_nodes`: node_id, token_hash (sha256), release_key
+    (encrypted cast), api_port, api_scheme, version, ports_held, last_ip,
+    last_seen_at;
+  - adds `wake_on_join`, `doorbell_listed_at`, `last_join_wake_at`,
+    `join_attempts` (json) and `doorbell_paused_until` to `dacatz_sleep_servers`;
+  - adds `user_plans.wake_on_join` (null = admin default);
+  - seeds the disabled `doorbell` extension row.
+
+  It rolls back cleanly.
+- **Node API** at `/api/remote/dacatz/doorbell/*`, with its own middleware stack:
+  `throttle:120,1`, then a Bearer token looked up by sha256, never Wings' token.
+  - `GET servers` lists sleeping servers on that node that the doorbell covers
+    (uuid, allocation ip/port, MOTD), plus the release key. It also stamps
+    `doorbell_listed_at` on each listed row.
+  - `POST wake {uuid, player}` returns `{ok, message}`.
+  - `GET download/{amd64|arm64}` serves the binary to the install command.
+- **Coverage** (`Doorbell::covers`) requires all of these:
+  - the `sleeping` flag, which only auto-sleep sets, so a server stopped by hand
+    isn't covered;
+  - the server isn't suspended;
+  - doorbell and auto-sleep are both allowed for the owner;
+  - wake on join resolves to on: the server's choice, else the plan's, else the
+    admin default (on);
+  - wake on join isn't paused.
+- **Wake** goes through the guarded power repository, so plan limit mode and box
+  guard both apply. A refusal's message is flattened to one line of at most 200
+  characters and becomes the kick text. On success:
+  - `sleeping` is cleared and `last_join_wake_at` is set;
+  - activity `server:sleep.woken` is logged with `via: join` and the player;
+  - if the setting is on (default off), Wisard DMs the owner "**Server** woke up
+    because **Player** joined."
+- **Abuse limits:**
+  - one wake per server per 2 minutes;
+  - every attempt is recorded (rate-limited ones too). A 6th attempt within 10
+    minutes pauses wake on join for an hour, logs `server:sleep.doorbell-paused`
+    and posts to the staff feed;
+  - SleepMonitor clears the attempts once it sees players online, which means
+    they showed up.
+  - The admin page lists paused servers with a "Resume now" button.
+- **Port-race rule:** `DoorbellRelease` is a `GuardsStarts` start check, registered
+  last (after the plan check and BoxGuard), so the port is only freed once the start
+  is allowed.
+  - It applies to any server the panel listed to a daemon in the last 5 minutes,
+    whatever has changed since: the owner switching wake on join off, for example,
+    doesn't skip the release.
+  - It POSTs `/release` to `{scheme}://{node internal fqdn}:{api_port}` with a 4 s
+    timeout, then clears `doorbell_listed_at`.
+  - If the daemon is unreachable or refuses, it logs a warning and the start goes
+    ahead.
+  - `guards()` is true for those servers, so the websocket token drops
+    `control.start`/`restart`. Console starts then use the power endpoint, which
+    runs the check. Panel Start, the Wisard wake link, the API, schedules and the
+    console all pass through it.
+  - The wake path skips the call, because the daemon has already freed the port.
+- **Owners:** a "Wake when someone joins" checkbox in the Auto-sleep card (shown
+  unless the mode is "Never sleep"), with the Java-only and kick-once notes and a
+  "paused until" line. The checkbox is only sent when changed, so the plan default
+  keeps applying otherwise. The client sleep API gained a `doorbell` block, which
+  is null when the feature isn't available.
+- **Admins:**
+  - Admin → Auto-sleep → **Wake on join** (`/admin/dacatz/sleep/doorbell`, also
+    linked from the Extensions row and the Auto-sleep page) has:
+    - settings: MOTD (default "💤 Sleeping, join to wake"), on by default, DM the
+      owner on join, and the API port used in install commands;
+    - the known-limits help text;
+    - a per-node table: status (online / offline / waiting / not installed), last
+      seen, ports held, version and API port;
+    - per-node **Set up / Reset token** and **Remove** buttons.
+  - Reset shows a copy-paste install command once. It downloads the binary for the
+    node's architecture with the node token, writes the config, creates the system
+    user, installs the unit and enables it. The page warns when a binary hasn't
+    been built on the panel yet.
+  - Plan default: a "Wake when someone joins" field on the user's plan form
+    (Admin default / On / Off), shown while doorbell is on and saved only when
+    present.
+- Tests: `tests/Integration/Dacatz/DoorbellTest.php`, 11 tests:
+  - poll coverage and token handling;
+  - an empty list when the feature or auto-sleep is off, or when the plan scope
+    excludes the owner;
+  - wake, DM and no redundant release;
+  - a refused start becoming the kick message;
+  - the cooldown and abuse pause;
+  - players clearing attempts;
+  - Start button → release with the key, plus websocket permissions;
+  - the daemon being down still lets the server start;
+  - the owner toggle and the plan/admin defaults;
+  - the admin page, token reset, install command, download and the Extensions rule;
+  - the plan form field.
+
+### Decisions
+
+- The daemon gets its release key from the panel on each poll, instead of a
+  second secret in its config. A token reset rotates both, and the old daemon
+  drops its ports on the next 401.
+- A wake attempt that hits the 2-minute cooldown is refused and counted. That way
+  a broken start (the server crashes at boot) can't loop, and it trips the pause.
+- No admin "status" endpoint pulls from daemons. The table uses what each daemon
+  reports on its poll, so the panel never needs to reach the daemon except for
+  `/release`.
+- The panel → node `/release` call needs the daemon's API port open to the panel,
+  like Wings' port. The install box says so.
+
+### Not done / limits
+
+- Bedrock/Geyser (UDP) isn't handled. It's listed in the admin help and the
+  owner card.
+- Binaries aren't built or shipped by the panel's build. Run `make build` in
+  `dacatz-doorbell/` (it needs Go 1.22+) or drop release builds into
+  `storage/app/dacatz/doorbell/`.

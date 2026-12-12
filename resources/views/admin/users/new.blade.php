@@ -173,6 +173,18 @@
                             <p class="text-muted"><small>Stop their servers after this long with nobody online. 0 = off (owners can still turn it on per server).</small></p>
                         </div>
                         @endif
+                        @if(app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->enabled(\Pterodactyl\Dacatz\Extensions\Feature::DOORBELL))
+                        @php($dzWake = (string) (old('plan_wake_on_join', '')))
+                        <div class="form-group col-md-3">
+                            <label class="control-label">Wake when someone joins</label>
+                            <select name="plan_wake_on_join" class="form-control">
+                                <option value="" @if($dzWake === '') selected @endif>Admin default</option>
+                                <option value="1" @if($dzWake === '1') selected @endif>On</option>
+                                <option value="0" @if($dzWake === '0') selected @endif>Off</option>
+                            </select>
+                            <p class="text-muted"><small>For their auto-slept servers. Owners can change it per server.</small></p>
+                        </div>
+                        @endif
                     </div>
                 </div>
             </div>

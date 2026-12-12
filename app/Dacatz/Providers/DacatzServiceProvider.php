@@ -48,8 +48,12 @@ class DacatzServiceProvider extends ServiceProvider
         $this->app->scoped(\Pterodactyl\Dacatz\Cord\CordSettings::class);
         $this->app->scoped(\Pterodactyl\Dacatz\Optimize\OptimizeSettings::class);
         $this->app->scoped(\Pterodactyl\Dacatz\Sleep\SleepSettings::class);
+        $this->app->scoped(\Pterodactyl\Dacatz\Doorbell\DoorbellSettings::class);
+        $this->app->scoped(\Pterodactyl\Dacatz\Doorbell\DoorbellRelease::class);
         $this->app->resolving(StartGuard::class, function (StartGuard $guard, $app) {
             $guard->extend($app->make(BoxGuard::class));
+            // Last: only once every other check said yes, free the port the doorbell holds.
+            $guard->extend($app->make(\Pterodactyl\Dacatz\Doorbell\DoorbellRelease::class));
             $guard->listen(fn (Server $server, string $signal) => $app->make(AutoOptimizer::class)->signalSent($server, $signal));
             // Any start through the panel wakes a sleeping server.
             $guard->listen(function (Server $server, string $signal) {
@@ -102,6 +106,11 @@ class DacatzServiceProvider extends ServiceProvider
             Route::middleware(['web'])
                 ->prefix('/auth/dacatz')
                 ->group(base_path('routes/dacatz/web.php'));
+
+            // Node API for the doorbell daemon (its own per-node token, not Wings').
+            Route::middleware(['throttle:120,1', \Illuminate\Routing\Middleware\SubstituteBindings::class, \Pterodactyl\Dacatz\Http\Middleware\DoorbellAuthenticate::class])
+                ->prefix('/api/remote/dacatz/doorbell')
+                ->group(base_path('routes/dacatz/remote.php'));
 
             Route::middleware(['api', RequireTwoFactorAuthentication::class, 'client-api', 'throttle:api.client'])
                 ->prefix('/api/client')

@@ -52,6 +52,10 @@ class UserPlanController extends Controller
         if (array_key_exists('plan_sleep_minutes', $data)) {
             $values['sleep_minutes'] = (int) ($data['plan_sleep_minutes'] ?? 0) ?: null;
         }
+        // Da Catz wake on join default ('' = admin default). Same rule: only when on the form.
+        if (array_key_exists('plan_wake_on_join', $data)) {
+            $values['wake_on_join'] = ($data['plan_wake_on_join'] ?? '') === '' || $data['plan_wake_on_join'] === null ? null : (bool) $data['plan_wake_on_join'];
+        }
         UserPlan::query()->updateOrCreate(['user_id' => $user->id], $values);
 
         return true;
@@ -67,6 +71,7 @@ class UserPlanController extends Controller
             'plan_servers' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'plan_limit_mode' => ['nullable', 'in:' . UserPlan::MODE_ALLOCATED . ',' . UserPlan::MODE_CONCURRENT],
             'plan_sleep_minutes' => ['nullable', 'integer', 'min:0', 'max:10080'],
+            'plan_wake_on_join' => ['nullable', 'in:0,1'],
         ];
     }
 }

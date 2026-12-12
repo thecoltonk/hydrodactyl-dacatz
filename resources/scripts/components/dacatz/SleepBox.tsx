@@ -18,19 +18,23 @@ const SleepBox = () => {
     const { data, mutate } = useSleep(uuid, visible);
     const [mode, setMode] = useState<SleepMode>('plan');
     const [minutes, setMinutes] = useState('');
+    const [wakeOnJoin, setWakeOnJoin] = useState(false);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (!data) return;
         setMode(data.mode);
         setMinutes(data.server_minutes ? String(data.server_minutes) : '');
-    }, [data?.mode, data?.server_minutes]);
+        setWakeOnJoin(data.doorbell?.wake_on_join ?? false);
+    }, [data?.mode, data?.server_minutes, data?.doorbell?.wake_on_join]);
 
     if (!visible || !data || !uuid) return null;
 
     const save = () => {
         setSaving(true);
-        updateSleep(uuid, mode, minutes.trim() === '' ? null : Number(minutes))
+        // Only send wake on join when the owner changed it, so the plan default keeps applying otherwise.
+        const wake = data.doorbell && wakeOnJoin !== data.doorbell.wake_on_join ? wakeOnJoin : undefined;
+        updateSleep(uuid, mode, minutes.trim() === '' ? null : Number(minutes), wake)
             .then((state) => {
                 mutate(state, false);
                 toast.success('Auto-sleep saved.');
@@ -94,6 +98,29 @@ const SleepBox = () => {
                             placeholder={`Default: ${data.plan_minutes ?? data.default_minutes}`}
                         />
                     </label>
+                )}
+
+                {data.doorbell && mode !== 'off' && (
+                    <div className='flex flex-col gap-1'>
+                        <label className='flex items-center gap-2'>
+                            <input
+                                type='checkbox'
+                                checked={wakeOnJoin}
+                                onChange={(e) => setWakeOnJoin(e.target.checked)}
+                            />
+                            Wake when someone joins
+                        </label>
+                        <p className='text-xs text-cream-400/70'>
+                            While asleep, the server list shows it as sleeping. The first player to join is kicked with
+                            &quot;rejoin in about a minute&quot; while it starts. Java Edition only.
+                        </p>
+                        {data.doorbell.paused_until && (
+                            <p className='text-xs text-amber-200'>
+                                Paused until {new Date(data.doorbell.paused_until).toLocaleTimeString()} after too many
+                                joins from players who didn&apos;t stay.
+                            </p>
+                        )}
+                    </div>
                 )}
 
                 <div className='flex justify-end'>

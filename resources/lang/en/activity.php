@@ -119,7 +119,8 @@ return [
         ],
         'sleep' => [
             'slept' => 'Put the server to sleep after :minutes minutes with nobody online',
-            'woken' => 'Woke the server from the Discord link',
+            'woken' => 'Woke the sleeping server (via :via)',
+            'doorbell-paused' => 'Paused wake on join for an hour after :attempts join attempts',
             'updated' => 'Changed auto-sleep to :mode',
         ],
         'optimize' => [

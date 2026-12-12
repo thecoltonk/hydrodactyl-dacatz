@@ -10,7 +10,8 @@ export type ExtensionKey =
     | 'wisard'
     | 'box_guard'
     | 'auto_optimize'
-    | 'auto_sleep';
+    | 'auto_sleep'
+    | 'doorbell';
 
 /** Whether the signed-in user's account has this addition. */
 export const useAccountExtension = (key: ExtensionKey): boolean =>
