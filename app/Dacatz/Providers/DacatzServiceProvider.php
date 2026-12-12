@@ -33,6 +33,7 @@ class DacatzServiceProvider extends ServiceProvider
     private const COMMANDS = [
         BoxMonitorCommand::class,
         \Pterodactyl\Dacatz\Console\AutoOptimizeCommand::class,
+        \Pterodactyl\Dacatz\Console\AutoSleepCommand::class,
     ];
 
     public function register(): void
@@ -46,9 +47,17 @@ class DacatzServiceProvider extends ServiceProvider
         $this->app->scoped(BoxGuard::class);
         $this->app->scoped(\Pterodactyl\Dacatz\Cord\CordSettings::class);
         $this->app->scoped(\Pterodactyl\Dacatz\Optimize\OptimizeSettings::class);
+        $this->app->scoped(\Pterodactyl\Dacatz\Sleep\SleepSettings::class);
         $this->app->resolving(StartGuard::class, function (StartGuard $guard, $app) {
             $guard->extend($app->make(BoxGuard::class));
             $guard->listen(fn (Server $server, string $signal) => $app->make(AutoOptimizer::class)->signalSent($server, $signal));
+            // Any start through the panel wakes a sleeping server.
+            $guard->listen(function (Server $server, string $signal) {
+                if ($signal === 'start' || $signal === 'restart') {
+                    \Pterodactyl\Dacatz\Models\SleepServer::query()->where('server_id', $server->id)->where('sleeping', true)
+                        ->update(['sleeping' => false, 'woke_at' => now(), 'empty_since' => null]);
+                }
+            });
         });
 
         // Every power action passes the start checks (plan limits, box guard).
@@ -67,6 +76,7 @@ class DacatzServiceProvider extends ServiceProvider
             // Each command returns straight away when its extension is off.
             $schedule->command(BoxMonitorCommand::class)->everyMinute()->withoutOverlapping();
             $schedule->command(\Pterodactyl\Dacatz\Console\AutoOptimizeCommand::class)->everyMinute()->withoutOverlapping();
+            $schedule->command(\Pterodactyl\Dacatz\Console\AutoSleepCommand::class)->everyMinute()->withoutOverlapping();
         });
 
         // Auto-optimize new servers once their install finishes.
@@ -86,6 +96,12 @@ class DacatzServiceProvider extends ServiceProvider
             Route::middleware(['web', 'auth.session', RequireTwoFactorAuthentication::class, AdminAuthenticate::class])
                 ->prefix('/admin/dacatz')
                 ->group(base_path('routes/dacatz/admin.php'));
+
+            // Signed links (Wisard's "Wake it"); no login needed, the signature is the key.
+            // Under /auth because the frontend's catch-all route skips that prefix.
+            Route::middleware(['web'])
+                ->prefix('/auth/dacatz')
+                ->group(base_path('routes/dacatz/web.php'));
 
             Route::middleware(['api', RequireTwoFactorAuthentication::class, 'client-api', 'throttle:api.client'])
                 ->prefix('/api/client')

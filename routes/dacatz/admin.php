@@ -18,3 +18,6 @@ Route::patch('/cord', [Admin\CordController::class, 'update']);
 
 Route::get('/optimize', [Admin\OptimizeController::class, 'index'])->name('admin.dacatz.optimize');
 Route::patch('/optimize', [Admin\OptimizeController::class, 'update']);
+
+Route::get('/sleep', [Admin\SleepController::class, 'index'])->name('admin.dacatz.sleep');
+Route::patch('/sleep', [Admin\SleepController::class, 'update']);

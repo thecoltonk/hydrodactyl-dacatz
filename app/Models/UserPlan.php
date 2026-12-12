@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $disk MiB
  * @property int $servers 0 = no limit (allocated mode only)
  * @property string $limit_mode allocated | concurrent
+ * @property int|null $sleep_minutes auto-sleep default for the plan's servers (null/0 = off)
  */
 class UserPlan extends Model
 {
@@ -29,7 +30,7 @@ class UserPlan extends Model
 
     protected bool $immutableDates = true;
 
-    protected $casts = ['id' => 'int', 'user_id' => 'int', 'memory' => 'int', 'cpu' => 'int', 'disk' => 'int', 'servers' => 'int'];
+    protected $casts = ['id' => 'int', 'user_id' => 'int', 'memory' => 'int', 'cpu' => 'int', 'disk' => 'int', 'servers' => 'int', 'sleep_minutes' => 'int'];
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -40,6 +41,7 @@ class UserPlan extends Model
         'disk' => 'required|integer|min:0',
         'servers' => 'required|integer|min:0',
         'limit_mode' => 'sometimes|in:allocated,concurrent',
+        'sleep_minutes' => 'nullable|integer|min:0|max:10080',
     ];
 
     public function isConcurrent(): bool

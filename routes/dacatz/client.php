@@ -31,4 +31,10 @@ Route::group([
         Route::post('/undo', [Client\OptimizeController::class, 'undo'])->middleware('throttle:5,1,dacatz-optimize');
         Route::post('/dismiss', [Client\OptimizeController::class, 'dismiss']);
     });
+
+    // Auto-sleep: follow the plan / on / off and after how long.
+    Route::group(['prefix' => '/sleep', 'middleware' => 'extension:auto_sleep'], function () {
+        Route::get('/', [Client\SleepController::class, 'show']);
+        Route::put('/', [Client\SleepController::class, 'update'])->middleware('throttle:10,1,dacatz-sleep');
+    });
 });

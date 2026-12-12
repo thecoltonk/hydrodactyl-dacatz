@@ -160,12 +160,19 @@
                                 <option value="concurrent" {{ (old('plan_limit_mode', 'allocated')) === 'concurrent' ? 'selected="selected"' : '' }}>Concurrent: unlimited servers, running ones must fit</option>
                             </select>
                         </div>
-                        <div class="col-md-8">
+                        <div class="col-md-5">
                             <p class="text-muted" style="margin-top: 25px;"><small>
                                 Concurrent: starting a server checks that the RAM/CPU of everything already running plus that
                                 server fits; if not, they stop something first. Max servers is ignored. Storage always counts every server.
                             </small></p>
                         </div>
+                        @if(app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->enabled(\Pterodactyl\Dacatz\Extensions\Feature::AUTO_SLEEP))
+                        <div class="form-group col-md-3">
+                            <label class="control-label">Auto-sleep after (minutes)</label>
+                            <input type="number" step="1" min="0" max="10080" name="plan_sleep_minutes" class="form-control" value="{{ old('plan_sleep_minutes', 0) }}">
+                            <p class="text-muted"><small>Stop their servers after this long with nobody online. 0 = off (owners can still turn it on per server).</small></p>
+                        </div>
+                        @endif
                     </div>
                 </div>
             </div>

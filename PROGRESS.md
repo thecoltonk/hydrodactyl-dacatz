@@ -297,3 +297,64 @@ Decisions:
 
 Checks: `pnpm build` OK; `tsc` no new errors; PHPUnit 753 tests, same 5 known
 failures as the baseline.
+
+## Phase 6: Auto-sleep — done
+
+Settings: **Admin → Extensions → Auto-sleep → Settings** (`/admin/dacatz/sleep`),
+stored under `settings::dacatz:sleep:*`. Per plan: **user page → Server plan →
+"Auto-sleep after (minutes)"** (new `user_plans.sleep_minutes`, shown while the
+extension is on). Per server: **Settings page → "Auto-sleep"** box (owner or
+admin): follow my plan / sleep when nobody is online / never, plus minutes.
+
+- `dacatz:auto-sleep` runs every minute. For each Minecraft Java server whose
+  plan sets a time, or that opted in, or that is marked asleep: if Wings says
+  it's `running` (and has been up 2+ minutes), count players with the Players
+  feature's `ServerQuery`/`PlayerTarget` (UDP Query when enabled, else server
+  list ping). Once it has had 0 players for its time, the panel sends `stop`.
+  If the count can't be read, the timer resets: no server is stopped on a guess.
+- Which time applies: the server's own choice, else the plan's minutes, else the
+  admin default (30) when a server opts in without a plan time. Owners can't go
+  below the admin minimum (5).
+- **Frees concurrent quota**: a sleeping server is simply stopped, so Phase 2's
+  concurrent check and Phase 3's box guard no longer count it. (Allocated plans
+  count every server whether it runs or not; that's what allocated means.)
+- **Waking**: the normal Start button (any start through the panel clears the
+  "asleep" flag via the StartGuard listener; a start the monitor sees from
+  anywhere else, e.g. the websocket, clears it too). **From Wisard**: when a server
+  falls asleep the owner gets a DM with a **"Wake it"** link (admin toggle, on by
+  default; optional copy to the staff feed). The link is a Laravel signed URL to
+  `/auth/dacatz/wake/{uuid}`, valid 7 days, that only starts that one server
+  (through the same plan/box checks), with a confirm button, no login needed.
+- Console page shows "This server is asleep… press Start" while it's asleep.
+- Activity log: `server:sleep.slept|woken|updated`.
+- Tests: `tests/Integration/Dacatz/SleepTest.php` (8 tests).
+
+Decisions:
+- Wisard has no inbound Discord commands (it only posts through the REST API),
+  so "wake from Wisard" is the signed link in its DM rather than a slash
+  command. A slash command would need a public interactions endpoint and the
+  app's public key; the link works on any host with no Discord-side setup. Discord
+  only shows link buttons for `https` panel URLs.
+- The link page sits under `/auth/...` because the SPA's catch-all route claims
+  every other unknown path.
+- Only Minecraft Java game servers (the ones the Players feature supports) can
+  sleep; proxies and other games are never stopped.
+
+Checks: `pnpm build` OK; `tsc` no new errors; PHPUnit 761 tests, same 5 known
+failures as the baseline; the three new migrations roll back and re-apply.
+
+## Summary
+
+All six phases are implemented on `dacatz-features`, one commit each. Nothing is
+pushed or deployed. Every addition has its own switch on the Extensions page
+(all off on a fresh install), and the new settings pages are linked from there.
+Things to check by hand before turning them on in production, since this
+sandbox couldn't reach Modrinth or Discord:
+
+1. Cord: the SDLink Modrinth slug (`sdlink`) and config path
+   (`config/simple-discord-link.toml`); both editable under Cord → Advanced.
+2. Auto-optimize: the default mod slugs on Modrinth (editable JSON).
+3. Run `php artisan migrate` (5 new migrations, all `2026_12_12_*`), and make sure
+   the scheduler and queue worker are running (box monitor, auto-optimize and
+   auto-sleep are scheduled every minute; Cord and auto-optimize use the
+   `standard` queue).

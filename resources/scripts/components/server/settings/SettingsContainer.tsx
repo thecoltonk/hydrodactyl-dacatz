@@ -12,6 +12,7 @@ import ReinstallServerBox from '@/components/server/settings/ReinstallServerBox'
 import { Button } from '@/components/ui/button';
 import CordBox from '@/components/dacatz/CordBox';
 import OptimizeBox from '@/components/dacatz/OptimizeBox';
+import SleepBox from '@/components/dacatz/SleepBox';
 
 import { ip } from '@/lib/formatters';
 
@@ -46,6 +47,7 @@ const SettingsContainer = () => {
                 <Can action={'settings.reinstall'}>
                     <ReinstallServerBox />
                 </Can>
+                <SleepBox />
                 <OptimizeBox />
                 <CordBox />
                 <TitledGreyBox title={'Debug Information'}>

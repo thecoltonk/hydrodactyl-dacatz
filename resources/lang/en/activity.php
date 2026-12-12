@@ -117,6 +117,11 @@ return [
             'update' => 'Updated the ":action" task for the :name schedule',
             'delete' => 'Deleted a task for the :name schedule',
         ],
+        'sleep' => [
+            'slept' => 'Put the server to sleep after :minutes minutes with nobody online',
+            'woken' => 'Woke the server from the Discord link',
+            'updated' => 'Changed auto-sleep to :mode',
+        ],
         'optimize' => [
             'enabled' => 'Turned auto-optimize on',
             'disabled' => 'Turned auto-optimize off',
