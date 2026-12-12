@@ -6,6 +6,8 @@ import { Alert } from '@/components/elements/alert';
 import ErrorBoundary from '@/components/elements/ErrorBoundary';
 import PageContentBlock from '@/components/elements/PageContentBlock';
 import Spinner from '@/components/elements/Spinner';
+import OptimizeNotice from '@/components/dacatz/OptimizeNotice';
+import SleepNotice from '@/components/dacatz/SleepNotice';
 import Console from '@/components/server/console/Console';
 import StatGraphs from '@/components/server/console/StatGraphs';
 import PowerButtons from '@/components/server/header/PowerButtons';
@@ -35,6 +37,8 @@ const ServerConsoleContainer = () => {
                                   : 'This server is currently being transferred to another node and all actions are unavailable.'}
                         </Alert>
                     )}
+                    <OptimizeNotice />
+                    <SleepNotice />
                     <div className='lg:h-full lg:flex-1 lg:min-h-0'>
                         <Console />
                     </div>

@@ -18,6 +18,9 @@ abstract class IntegrationTestCase extends TestCase
 
     protected $defaultHeaders = [
         'Accept' => 'application/json',
+        // The panel's own frontend always sends this; VerifyCookieRequestOrigin
+        // rejects cookie-authenticated writes without it.
+        'X-Requested-With' => 'XMLHttpRequest',
     ];
 
     public function setUp(): void

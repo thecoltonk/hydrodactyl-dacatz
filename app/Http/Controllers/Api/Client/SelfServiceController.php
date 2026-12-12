@@ -41,11 +41,18 @@ class SelfServiceController extends ClientApiController
                 'cpu' => $plan->cpu,
                 'disk' => $plan->disk,
                 'servers' => $plan->servers,
+                'mode' => $plan->limit_mode,
             ],
             'used' => $this->plans->usage($user),
+            // Concurrent plans: what's running right now counts against RAM/CPU.
+            'running' => $plan !== null && $plan->isConcurrent()
+                ? app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->runningUsage($user)
+                : null,
             'minimum' => ['memory' => PlanService::MIN_MEMORY, 'cpu' => PlanService::MIN_CPU, 'disk' => PlanService::MIN_DISK],
             'eggs' => $plan === null ? [] : $this->plans->eggs(),
             'curseforge' => $plan !== null && $this->curseforge->configured(),
+            // Da Catz box guard: room on the roomiest machine a new server could land on.
+            'box' => $plan === null ? null : app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class)->bestFreeForCreate($user),
         ]);
     }
 
@@ -57,6 +64,9 @@ class SelfServiceController extends ClientApiController
         // Resolve the modpack first so a bad pack fails before a server exists.
         $pack = null;
         if (is_array($modpack)) {
+            if (!app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->allows(\Pterodactyl\Dacatz\Extensions\Feature::MODPACKS, $user, $user)) {
+                throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+            }
             $this->requirePlan($request);
             $pack = $this->planner->plan((string) $modpack['source'], (string) $modpack['project_id'], (string) $modpack['version_id']);
         }

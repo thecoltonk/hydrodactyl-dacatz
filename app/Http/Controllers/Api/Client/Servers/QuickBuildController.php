@@ -37,14 +37,19 @@ class QuickBuildController extends ClientApiController
 
         $server = PlanService::locked(function () use ($user, $server, $memory, $cpu, $disk) {
             $server->refresh();
-            if (!$user->root_admin) {
-                $plan = $this->plans->plan($user);
+            // Admins resize other people's servers freely, but their own
+            // servers stay inside their own plan when they have one.
+            $plan = app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->planFor($user);
+            if (!$user->root_admin || ($plan !== null && $server->owner_id === $user->id)) {
                 if ($plan === null) {
                     throw new HttpException(403, 'Your account does not have a server plan.');
                 }
-                $this->plans->assertFits($plan, $user, $memory, $cpu, $disk, $server);
+                app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->assertResize($plan, $user, $server, $memory, $cpu, $disk);
                 $this->plans->assertNodeFits($server, $memory, $disk);
             }
+
+            // Da Catz box guard: the node's machine must hold the new size.
+            app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class)->assertResize($server, $memory, $cpu);
 
             // BuildModificationService resets these limits when they're missing,
             // so pass the current values straight back.

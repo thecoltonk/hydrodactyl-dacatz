@@ -124,9 +124,13 @@ const UnifiedRouter = () => {
 
     // Player management is for Minecraft Java game servers (every bundled Java egg
     // advertises "eula"); proxies have no player saves, so they are excluded.
-    const showPlayers =
+    const isJavaGameServer =
         eggFeatures.includes('eula') &&
         !eggFeatures.some((feature) => /^plugin\/(velocity|bungeecord|waterfall)$/i.test(feature));
+    // Da Catz additions can be switched off per server (Admin → Extensions).
+    const serverExtensions = ServerContext.useStoreState((state) => state.server.data?.extensions) ?? [];
+    const showPlayers = isJavaGameServer && serverExtensions.includes('players');
+    const showModpacks = isJavaGameServer && serverExtensions.includes('modpacks');
 
     // console.log('Current server state:', {
     //     id,
@@ -263,6 +267,10 @@ const UnifiedRouter = () => {
                                           end: true,
                                           permission: 'players.*',
                                       },
+                                  ]
+                                : []),
+                            ...(showModpacks
+                                ? [
                                       {
                                           to: `/server/${id}/modpacks`,
                                           icon: PackageIcon,

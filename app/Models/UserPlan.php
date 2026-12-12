@@ -12,17 +12,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $memory MiB
  * @property int $cpu percent (100 = 1 core)
  * @property int $disk MiB
- * @property int $servers 0 = no limit
+ * @property int $servers 0 = no limit (allocated mode only)
+ * @property string $limit_mode allocated | concurrent
+ * @property int|null $sleep_minutes auto-sleep default for the plan's servers (null/0 = off)
  */
 class UserPlan extends Model
 {
     public const RESOURCE_NAME = 'user_plan';
 
+    /** Everything the user owns counts against the plan. */
+    public const MODE_ALLOCATED = 'allocated';
+
+    /** Unlimited servers; RAM/CPU of what's running at once must fit. Disk counts allocated. */
+    public const MODE_CONCURRENT = 'concurrent';
+
     protected $table = 'user_plans';
 
     protected bool $immutableDates = true;
 
-    protected $casts = ['id' => 'int', 'user_id' => 'int', 'memory' => 'int', 'cpu' => 'int', 'disk' => 'int', 'servers' => 'int'];
+    protected $casts = ['id' => 'int', 'user_id' => 'int', 'memory' => 'int', 'cpu' => 'int', 'disk' => 'int', 'servers' => 'int', 'sleep_minutes' => 'int'];
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
@@ -32,7 +40,14 @@ class UserPlan extends Model
         'cpu' => 'required|integer|min:0',
         'disk' => 'required|integer|min:0',
         'servers' => 'required|integer|min:0',
+        'limit_mode' => 'sometimes|in:allocated,concurrent',
+        'sleep_minutes' => 'nullable|integer|min:0|max:10080',
     ];
+
+    public function isConcurrent(): bool
+    {
+        return $this->limit_mode === self::MODE_CONCURRENT;
+    }
 
     public function user(): BelongsTo
     {

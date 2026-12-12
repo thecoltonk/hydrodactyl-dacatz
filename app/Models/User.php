@@ -194,7 +194,10 @@ class User extends Model implements
      */
     public function toVueObject(): array
     {
-        return Collection::make($this->toArray())->except(['id', 'external_id'])->toArray();
+        return Collection::make($this->toArray())->except(['id', 'external_id'])
+            // Da Catz additions switched on for this account (Admin → Extensions).
+            ->put('dacatz_extensions', app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->availableForUser($this))
+            ->toArray();
     }
 
     /**

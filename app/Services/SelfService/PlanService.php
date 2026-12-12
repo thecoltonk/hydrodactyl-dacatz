@@ -168,7 +168,8 @@ class PlanService
         }
 
         return self::locked(function () use ($plan, $user, $name, $eggId, $memory, $cpu, $disk, $template) {
-            $this->assertFits($plan, $user, $memory, $cpu, $disk);
+            // Da Catz: allocated or concurrent plan limits.
+            app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->assertCreate($plan, $user, $memory, $cpu, $disk);
 
             $egg = Egg::query()->with('variables')->find($eggId);
             if ($egg === null) {
@@ -181,7 +182,7 @@ class PlanService
             if ($images === []) {
                 throw new HttpException(422, 'That game has no Docker image configured. Ask an admin.');
             }
-            $allocation = $this->allocation($memory, $disk);
+            $allocation = $this->allocation($memory, $disk, $cpu, $user);
 
             $environment = [];
             foreach ($egg->variables as $variable) {
@@ -222,8 +223,9 @@ class PlanService
      * First free port on the node with the most RAM headroom. If nothing fits,
      * say exactly why so an admin knows what to change.
      */
-    private function allocation(int $memory, int $disk): Allocation
+    private function allocation(int $memory, int $disk, int $cpu = 0, ?User $owner = null): Allocation
     {
+        $boxGuard = app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class);
         $reasons = [];
         $candidates = [];
         foreach (Node::query()->get() as $node) {
@@ -247,6 +249,12 @@ class PlanService
             }
             if ($disk > $diskFree) {
                 $reasons[] = sprintf('%s has %s GB storage unallocated', $node->name, self::gb(max(0, $diskFree)));
+                continue;
+            }
+            // Da Catz box guard: the machine's real RAM/CPU, not just node settings.
+            $boxReason = $boxGuard->createFits($node, $owner, $memory, $cpu);
+            if ($boxReason !== null) {
+                $reasons[] = $boxReason;
                 continue;
             }
             $allocation = Allocation::query()->where('node_id', $node->id)->whereNull('server_id')->orderBy('port')->first();

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import saveFileContents from '@/api/server/files/saveFileContents';
 import Modal from '@/components/elements/Modal';
 import FlashMessageRender from '@/components/FlashMessageRender';
-import { SocketEvent, SocketRequest } from '@/components/server/events';
+import { SocketEvent } from '@/components/server/events';
 import { Button } from '@/components/ui/button';
 import useFlash from '@/plugins/useFlash';
 import { ServerContext } from '@/state/server';
+import { sendPowerAction } from '@/lib/dacatz/power';
 
 const EulaModalFeature = () => {
     const [visible, setVisible] = useState(false);
@@ -39,7 +40,7 @@ const EulaModalFeature = () => {
         saveFileContents(uuid, 'eula.txt', 'eula=true')
             .then(() => {
                 if (status === 'offline' && instance) {
-                    instance.send(SocketRequest.SET_STATE, 'restart');
+                    sendPowerAction(uuid, 'restart', instance);
                 }
 
                 setLoading(false);

@@ -40,12 +40,19 @@ class UserPlanController extends Controller
             return false;
         }
 
-        UserPlan::query()->updateOrCreate(['user_id' => $user->id], [
+        $values = [
             'memory' => (int) round((float) $data['plan_memory_gb'] * 1024),
             'cpu' => (int) round((float) $data['plan_cpu_cores'] * 100),
             'disk' => (int) round((float) $data['plan_disk_gb'] * 1024),
             'servers' => (int) ($data['plan_servers'] ?? 0),
-        ]);
+            'limit_mode' => $data['plan_limit_mode'] ?? UserPlan::MODE_ALLOCATED,
+        ];
+        // Da Catz auto-sleep default (minutes with nobody online; 0 = off). The
+        // field is only on the form while auto-sleep is on; otherwise keep the value.
+        if (array_key_exists('plan_sleep_minutes', $data)) {
+            $values['sleep_minutes'] = (int) ($data['plan_sleep_minutes'] ?? 0) ?: null;
+        }
+        UserPlan::query()->updateOrCreate(['user_id' => $user->id], $values);
 
         return true;
     }
@@ -58,6 +65,8 @@ class UserPlanController extends Controller
             'plan_cpu_cores' => ['required_if:plan_enabled,1', 'nullable', 'numeric', 'min:0.5', 'max:512'],
             'plan_disk_gb' => ['required_if:plan_enabled,1', 'nullable', 'numeric', 'min:1', 'max:10240'],
             'plan_servers' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'plan_limit_mode' => ['nullable', 'in:' . UserPlan::MODE_ALLOCATED . ',' . UserPlan::MODE_CONCURRENT],
+            'plan_sleep_minutes' => ['nullable', 'integer', 'min:0', 'max:10080'],
         ];
     }
 }

@@ -207,6 +207,7 @@ return [
     Pterodactyl\Providers\ServerOperationServiceProvider::class,
     Pterodactyl\Providers\SubdomainServiceProvider::class,
     Pterodactyl\Providers\ViewComposerServiceProvider::class,
+    Pterodactyl\Dacatz\Providers\DacatzServiceProvider::class,
 
     /*
      * Additional Dependencies

@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import Can from '@/components/elements/Can';
 
 import { ServerContext } from '@/state/server';
+import { sendPowerAction } from '@/lib/dacatz/power';
 
 const CommandMenu = () => {
     const [open, setOpen] = useState(false);
@@ -29,18 +30,22 @@ const CommandMenu = () => {
     // controls server power status
     const status = ServerContext.useStoreState((state) => state.status.value);
     const instance = ServerContext.useStoreState((state) => state.socket.instance);
+    const serverUuid = ServerContext.useStoreState((state) => state.server.data?.uuid);
 
     const cmdkPowerAction = (action: string) => {
         if (instance) {
-            if (action === 'start') {
-                toast.success('Your server is starting!');
-            } else if (action === 'restart') {
-                toast.success('Your server is restarting.');
-            } else {
-                toast.success('Your server is being stopped.');
-            }
             setOpen(false);
-            instance.send('set state', action === 'kill-confirmed' ? 'kill' : action);
+            const signal = (action === 'kill-confirmed' ? 'kill' : action) as 'start' | 'stop' | 'restart' | 'kill';
+            sendPowerAction(serverUuid, signal, instance).then((sent) => {
+                if (!sent) return;
+                if (action === 'start') {
+                    toast.success('Your server is starting!');
+                } else if (action === 'restart') {
+                    toast.success('Your server is restarting.');
+                } else {
+                    toast.success('Your server is being stopped.');
+                }
+            });
         }
     };
 

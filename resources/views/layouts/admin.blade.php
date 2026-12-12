@@ -130,6 +130,11 @@
               <i class="bi bi-gear-fill"></i> <span>Settings</span>
             </a>
           </li>
+          <li class="{{ !starts_with(Route::currentRouteName(), 'admin.dacatz') ?: 'active' }}">
+            <a href="{{ route('admin.dacatz.extensions')}}">
+              <i class="bi bi-toggles"></i> <span>Extensions</span>
+            </a>
+          </li>
           <li class="{{ !starts_with(Route::currentRouteName(), 'admin.api') ?: 'active' }}">
             <a href="{{ route('admin.api.index')}}">
               <i class="bi bi-globe"></i> <span>Application API</span>

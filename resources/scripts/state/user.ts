@@ -11,6 +11,8 @@ export interface UserData {
     useTotp: boolean;
     createdAt: Date;
     updatedAt: Date;
+    /** Da Catz additions switched on for this account. */
+    extensions: string[];
 }
 
 export interface UserStore {

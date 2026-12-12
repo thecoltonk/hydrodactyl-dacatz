@@ -5,11 +5,13 @@ import UpdateEmailAddressForm from '@/components/dashboard/forms/UpdateEmailAddr
 import UpdatePasswordForm from '@/components/dashboard/forms/UpdatePasswordForm';
 import ContentBox from '@/components/elements/ContentBox';
 import PageContentBlock from '@/components/elements/PageContentBlock';
+import { useAccountExtension } from '@/lib/dacatz/extensions';
 import MessageBox from '@/components/MessageBox';
 
 import Code from '../elements/Code';
 
 const AccountOverviewContainer = () => {
+    const discordEnabled = useAccountExtension('wisard');
     const { state } = useLocation();
 
     return (
@@ -59,9 +61,11 @@ const AccountOverviewContainer = () => {
                             <ContentBox title={'Multi-Factor Authentication'}>
                                 <ConfigureTwoFactorForm />
                             </ContentBox>
-                            <ContentBox title={'Discord'}>
-                                <DiscordLinkForm />
-                            </ContentBox>
+                            {discordEnabled && (
+                                <ContentBox title={'Discord'}>
+                                    <DiscordLinkForm />
+                                </ContentBox>
+                            )}
                         </div>
                     </div>
 

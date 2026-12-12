@@ -117,6 +117,22 @@ return [
             'update' => 'Updated the ":action" task for the :name schedule',
             'delete' => 'Deleted a task for the :name schedule',
         ],
+        'sleep' => [
+            'slept' => 'Put the server to sleep after :minutes minutes with nobody online',
+            'woken' => 'Woke the server from the Discord link',
+            'updated' => 'Changed auto-sleep to :mode',
+        ],
+        'optimize' => [
+            'enabled' => 'Turned auto-optimize on',
+            'disabled' => 'Turned auto-optimize off',
+            'run' => 'Asked auto-optimize to run again',
+            'undo' => 'Undid auto-optimize (removed the added mods and JVM flags)',
+        ],
+        'cord' => [
+            'enabled' => 'Turned Cord (Discord chat bridge) on',
+            'disabled' => 'Turned Cord (Discord chat bridge) off',
+            'updated' => 'Changed the Cord channel or name',
+        ],
         'settings' => [
             'rename' => 'Renamed the server from :old to :new',
             'description' => 'Changed the server description from :old to :new',

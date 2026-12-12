@@ -66,6 +66,8 @@ class ServerTransformer extends BaseClientTransformer
             'invocation' => $service->handle($server, !$user->can(Permission::ACTION_STARTUP_READ, $server)),
             'docker_image' => $server->image,
             'egg_features' => $server->egg->inherit_features,
+            // Da Catz additions switched on for this server (Admin → Extensions).
+            'dacatz_extensions' => Container::getInstance()->make(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->availableForServer($server, $user),
             'egg' => $server->egg->uuid,
             'feature_limits' => [
                 'databases' => $server->database_limit,

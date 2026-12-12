@@ -57,18 +57,20 @@ Route::prefix('/account')->middleware(AccountSubject::class)->group(function () 
 
     Route::get('/activity', Client\ActivityLogController::class)->name('api:client.account.activity');
 
-    Route::get('/discord', [Client\DiscordAccountController::class, 'show']);
-    Route::delete('/discord', [Client\DiscordAccountController::class, 'destroy']);
+    Route::get('/discord', [Client\DiscordAccountController::class, 'show'])->middleware('extension:wisard');
+    Route::delete('/discord', [Client\DiscordAccountController::class, 'destroy'])->middleware('extension:wisard');
 
     Route::get('/api-keys', [Client\ApiKeyController::class, 'index']);
     Route::post('/api-keys', [Client\ApiKeyController::class, 'store']);
     Route::delete('/api-keys/{identifier}', [Client\ApiKeyController::class, 'delete']);
 
     // Self-service servers inside the user's plan.
-    Route::get('/plan', [Client\SelfServiceController::class, 'show']);
-    Route::post('/plan/servers', [Client\SelfServiceController::class, 'store'])->middleware('throttle:3,10,self-service-create');
-    Route::get('/plan/modpacks/search', [Client\SelfServiceController::class, 'modpackSearch'])->middleware('throttle:40,1,self-service-modpacks');
-    Route::get('/plan/modpacks/versions', [Client\SelfServiceController::class, 'modpackVersions'])->middleware('throttle:40,1,self-service-modpacks');
+    Route::middleware('extension:plans')->group(function () {
+        Route::get('/plan', [Client\SelfServiceController::class, 'show']);
+        Route::post('/plan/servers', [Client\SelfServiceController::class, 'store'])->middleware('throttle:3,10,self-service-create');
+        Route::get('/plan/modpacks/search', [Client\SelfServiceController::class, 'modpackSearch'])->middleware(['extension:modpacks', 'throttle:40,1,self-service-modpacks']);
+        Route::get('/plan/modpacks/versions', [Client\SelfServiceController::class, 'modpackVersions'])->middleware(['extension:modpacks', 'throttle:40,1,self-service-modpacks']);
+    });
 
     // Private mod/plugin collections for one-click installs.
     Route::prefix('/mod-collections')->middleware('throttle:60,1,mod-collections')->group(function () {
@@ -145,12 +147,12 @@ Route::group([
 
     // CPU/RAM/storage edit and delete from the server list (admins, or plan owners).
     Route::patch('/quick-build', [Client\Servers\QuickBuildController::class, 'update'])
-        ->middleware('throttle:20,1,quick-build');
+        ->middleware(['extension:plans,admin', 'throttle:20,1,quick-build']);
     Route::delete('/self-service', [Client\Servers\QuickBuildController::class, 'destroy'])
-        ->middleware('throttle:5,1,self-service-delete');
+        ->middleware(['extension:plans,admin', 'throttle:5,1,self-service-delete']);
 
     // One-click Modrinth modpack installs (fresh install).
-    Route::group(['prefix' => '/modpacks'], function () {
+    Route::group(['prefix' => '/modpacks', 'middleware' => ['extension:modpacks']], function () {
         Route::get('/search', [ModpacksController::class, 'search'])
             ->middleware('throttle:40,1,mc-modpacks-browse');
         Route::get('/versions', [ModpacksController::class, 'versions'])
@@ -162,7 +164,7 @@ Route::group([
     });
 
     // Minecraft Java player list, moderation actions and saved inventories.
-    Route::group(['prefix' => '/players'], function () {
+    Route::group(['prefix' => '/players', 'middleware' => ['extension:players']], function () {
         Route::get('/', [MinecraftPlayersController::class, 'index'])
             ->middleware('throttle:20,1,mc-players')
             ->name('api.client.servers.players');

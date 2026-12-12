@@ -3,6 +3,8 @@ import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 
 import { cores, deletePlanServer, gb, remaining, type UserPlanInfo } from '@/api/account/plan';
+import { useServerBox } from '@/api/dacatz/box';
+import BoxNotice from '@/components/dacatz/BoxNotice';
 import { httpErrorToHuman } from '@/api/http';
 import updateQuickBuild from '@/api/server/updateQuickBuild';
 import { Dialog } from '@/components/elements/dialog';
@@ -45,7 +47,17 @@ export default function QuickBuildDialog({
 }) {
     const { mutate } = useSWRConfig();
     const capped = plan?.plan != null;
-    const left = plan ? remaining(plan, limits) : null;
+    const planLeft = plan ? remaining(plan, limits) : null;
+    // Box guard: the machine may have less room than the plan.
+    const { data: box } = useServerBox(uuid);
+    const left =
+        planLeft && box
+            ? {
+                  ...planLeft,
+                  memory: Math.min(planLeft.memory, Math.max(box.memory, limits.memory)),
+                  cpu: box.cpu === null ? planLeft.cpu : Math.min(planLeft.cpu, Math.max(box.cpu, limits.cpu)),
+              }
+            : planLeft;
 
     const [ram, setRam] = useState(gb(limits.memory));
     const [cpu, setCpu] = useState(cores(limits.cpu));
@@ -110,6 +122,7 @@ export default function QuickBuildDialog({
                     void save();
                 }}
             >
+                <BoxNotice box={box} />
                 {capped && left ? (
                     <>
                         <ResourceSlider

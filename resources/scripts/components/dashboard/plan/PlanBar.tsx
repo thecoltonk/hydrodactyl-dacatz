@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { cores, gb, usePlan } from '@/api/account/plan';
+import { cores, gb, isConcurrent, usePlan } from '@/api/account/plan';
 
 import CreatePlanServerDialog from './CreatePlanServerDialog';
 
@@ -43,14 +43,33 @@ export default function PlanBar() {
     const [creating, setCreating] = useState(false);
     if (!data?.plan) return null;
     const { plan, used } = data;
+    const concurrent = isConcurrent(data);
+    // Concurrent plans meter what's running; allocated plans meter everything.
+    const live = concurrent ? (data.running ?? { memory: 0, cpu: 0, servers: 0 }) : used;
 
     return (
         <div className='mb-4 flex flex-col gap-4 rounded-2xl border border-mocha-400 bg-bg-raised p-4 sm:flex-row sm:items-center'>
             <div className='flex flex-1 flex-wrap gap-4'>
-                <Meter label='RAM' used={used.memory} total={plan.memory} format={(v) => `${gb(v)} GB`} />
-                <Meter label='CPU' used={used.cpu} total={plan.cpu} format={(v) => `${cores(v)}`} />
+                <Meter
+                    label={concurrent ? 'RAM running' : 'RAM'}
+                    used={live.memory}
+                    total={plan.memory}
+                    format={(v) => `${gb(v)} GB`}
+                />
+                <Meter
+                    label={concurrent ? 'CPU running' : 'CPU'}
+                    used={live.cpu}
+                    total={plan.cpu}
+                    format={(v) => `${cores(v)}`}
+                />
                 <Meter label='Storage' used={used.disk} total={plan.disk} format={(v) => `${gb(v)} GB`} />
-                {plan.servers > 0 && (
+                {concurrent && (
+                    <span className='self-center text-xs text-cream-400/60'>
+                        {used.servers} server{used.servers === 1 ? '' : 's'}, {data.running?.servers ?? 0} running.
+                        Start one when the rest leave room.
+                    </span>
+                )}
+                {!concurrent && plan.servers > 0 && (
                     <Meter label='Servers' used={used.servers} total={plan.servers} format={(v) => String(v)} />
                 )}
             </div>
