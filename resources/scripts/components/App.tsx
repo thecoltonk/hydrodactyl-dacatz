@@ -42,6 +42,7 @@ interface ExtendedWindow extends Window {
         language: string;
         updated_at: string;
         created_at: string;
+        dacatz_extensions?: string[];
     };
 }
 
@@ -57,6 +58,7 @@ const App = () => {
             useTotp: HydrodactylUser.use_totp,
             createdAt: new Date(HydrodactylUser.created_at),
             updatedAt: new Date(HydrodactylUser.updated_at),
+            extensions: HydrodactylUser.dacatz_extensions ?? [],
         });
     }
 

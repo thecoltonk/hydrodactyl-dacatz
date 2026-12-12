@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 
+import { useAccountExtension } from '@/lib/dacatz/extensions';
+
 import {
     cores,
     createPlanServer,
@@ -53,6 +55,7 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
     const atCap = (info.plan?.servers ?? 0) > 0 && info.used.servers >= (info.plan?.servers ?? 0);
 
     const [mode, setMode] = useState<'game' | 'modpack'>('game');
+    const modpacksEnabled = useAccountExtension('modpacks');
     const [name, setName] = useState('');
     const [search, setSearch] = useState('');
     const [eggId, setEggId] = useState<number | null>(
@@ -185,14 +188,16 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
                     />
                 </label>
 
-                <div className='flex rounded-xl border border-mocha-300/50 bg-mocha-400/50 p-1'>
-                    <Pill active={mode === 'game'} onClick={() => setMode('game')}>
-                        Game
-                    </Pill>
-                    <Pill active={mode === 'modpack'} onClick={() => setMode('modpack')}>
-                        Modpack
-                    </Pill>
-                </div>
+                {modpacksEnabled && (
+                    <div className='flex rounded-xl border border-mocha-300/50 bg-mocha-400/50 p-1'>
+                        <Pill active={mode === 'game'} onClick={() => setMode('game')}>
+                            Game
+                        </Pill>
+                        <Pill active={mode === 'modpack'} onClick={() => setMode('modpack')}>
+                            Modpack
+                        </Pill>
+                    </div>
+                )}
 
                 {mode === 'game' ? (
                     <div className='flex flex-col gap-2 text-sm'>

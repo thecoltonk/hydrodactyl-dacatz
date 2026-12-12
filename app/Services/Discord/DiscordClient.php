@@ -31,7 +31,10 @@ class DiscordClient
 
     public static function configured(): bool
     {
-        return (bool) config('hydrodactyl.discord.enabled') && trim((string) config('hydrodactyl.discord.bot_token')) !== '';
+        return (bool) config('hydrodactyl.discord.enabled')
+            && trim((string) config('hydrodactyl.discord.bot_token')) !== ''
+            // Da Catz: Wisard can be switched off under Admin → Extensions.
+            && app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->enabled(\Pterodactyl\Dacatz\Extensions\Feature::WISARD);
     }
 
     /**

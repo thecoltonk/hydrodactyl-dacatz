@@ -11,9 +11,11 @@ Route::get('/account', [Base\IndexController::class, 'index'])
 
 Route::get('/account/discord/link', [Base\DiscordLinkController::class, 'redirect'])
   ->middleware('throttle:10,1')
+  ->middleware('extension:wisard')
   ->name('account.discord.link');
 Route::get('/account/discord/callback', [Base\DiscordLinkController::class, 'callback'])
   ->middleware('throttle:10,1')
+  ->middleware('extension:wisard')
   ->name('account.discord.callback');
 
 Route::get('/locales/locale.json', Base\LocaleController::class)

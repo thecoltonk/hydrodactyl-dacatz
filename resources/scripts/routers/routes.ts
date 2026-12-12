@@ -16,6 +16,8 @@ import {
 import type { ComponentType, LazyExoticComponent, SVGProps } from 'react';
 import { lazy } from 'react';
 
+import type { ExtensionKey } from '@/lib/dacatz/extensions';
+
 // Every route-level page container is lazy-loaded so each screen is split into
 // its own chunk and only fetched when that route is actually visited.
 const AccountApiContainer = lazy(() => import('@/components/dashboard/AccountApiContainer'));
@@ -90,6 +92,11 @@ export interface ServerRouteDefinition extends RouteDefinition {
      * navigation visibility.
      */
     eggFeature?: RegExp;
+    /**
+     * Da Catz addition this route belongs to. Hidden when the addition is
+     * switched off for the server (its API answers 404 then too).
+     */
+    extension?: ExtensionKey;
     /**
      * Route path patterns that should highlight this nav item.
      * Used for matching nested routes to parent nav items.
@@ -197,6 +204,7 @@ const routes: Routes = {
             icon: ArrowDownToLine,
             end: true,
             eggFeature: /^eula$/i,
+            extension: 'modpacks',
         },
         {
             route: 'players/*',
@@ -206,6 +214,7 @@ const routes: Routes = {
             component: PlayersContainer,
             icon: Person,
             end: true,
+            extension: 'players',
             // Minecraft Java game servers only (every bundled Java egg advertises "eula";
             // proxies are rejected server-side).
             eggFeature: /^eula$/i,

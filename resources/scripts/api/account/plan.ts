@@ -1,6 +1,7 @@
 import useSWR from 'swr';
 
 import http from '@/api/http';
+import { useAccountExtension } from '@/lib/dacatz/extensions';
 import type { ModpackHit, ModpackSource, ModpackVersion } from '@/api/server/modpacks';
 
 export interface PlanResources {
@@ -33,8 +34,14 @@ export const getPlan = async (): Promise<UserPlanInfo> => {
     return data as UserPlanInfo;
 };
 
-/** Shared, deduplicated plan lookup (dashboard bar, server rows, dialogs). */
-export const usePlan = () => useSWR<UserPlanInfo>('account:plan', getPlan, { revalidateOnFocus: false });
+/**
+ * Shared, deduplicated plan lookup (dashboard bar, server rows, dialogs).
+ * Skipped entirely when resource plans are switched off for this account.
+ */
+export const usePlan = () => {
+    const enabled = useAccountExtension('plans');
+    return useSWR<UserPlanInfo>(enabled ? 'account:plan' : null, getPlan, { revalidateOnFocus: false });
+};
 
 export const createPlanServer = async (body: {
     name: string;

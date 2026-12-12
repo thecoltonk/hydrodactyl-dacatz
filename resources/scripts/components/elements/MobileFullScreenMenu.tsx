@@ -9,6 +9,7 @@ import type { ServerRouteDefinition } from '@/routers/routes';
 import { getServerNavRoutes } from '@/routers/routes';
 
 import { ServerContext } from '@/state/server';
+import { hasExtension } from '@/lib/dacatz/extensions';
 
 interface MobileFullScreenMenuProps {
     isVisible: boolean;
@@ -109,6 +110,7 @@ const ServerMobileNavItem = ({ route, serverId, onClose }: ServerMobileNavItemPr
     // Feature limits from server state
     const featureLimits = ServerContext.useStoreState((state) => state.server.data?.featureLimits);
     const eggFeatures = ServerContext.useStoreState((state) => state.server.data?.eggFeatures);
+    const extensions = ServerContext.useStoreState((state) => state.server.data?.extensions);
     const uuid = ServerContext.useStoreState((state) => state.server.data?.uuid);
 
     // State for subdomain support check (only for network route)
@@ -146,6 +148,10 @@ const ServerMobileNavItem = ({ route, serverId, onClose }: ServerMobileNavItemPr
     // Hide when an egg-feature gate is defined and the server's egg doesn't
     // advertise a matching feature (e.g. the installer on a non-Minecraft server).
     if (route.eggFeature && !(eggFeatures ?? []).some((feature) => route.eggFeature?.test(feature))) {
+        return null;
+    }
+
+    if (!hasExtension(extensions, route.extension)) {
         return null;
     }
 

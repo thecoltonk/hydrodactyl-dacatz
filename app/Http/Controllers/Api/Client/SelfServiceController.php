@@ -57,6 +57,9 @@ class SelfServiceController extends ClientApiController
         // Resolve the modpack first so a bad pack fails before a server exists.
         $pack = null;
         if (is_array($modpack)) {
+            if (!app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->allows(\Pterodactyl\Dacatz\Extensions\Feature::MODPACKS, $user, $user)) {
+                throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+            }
             $this->requirePlan($request);
             $pack = $this->planner->plan((string) $modpack['source'], (string) $modpack['project_id'], (string) $modpack['version_id']);
         }

@@ -15,6 +15,12 @@
 
 @section('content')
   @yield('settings::nav')
+  @if(!app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->enabled('wisard'))
+    <div class="alert alert-warning">
+      Wisard is switched off under <a href="{{ route('admin.dacatz.extensions') }}">Extensions</a>, so nothing is posted,
+      linking is hidden and invites go by email until you turn it on there.
+    </div>
+  @endif
   <div class="row">
     <div class="col-xs-12">
       <form action="{{ route('admin.settings.discord') }}" method="POST" autocomplete="off">
