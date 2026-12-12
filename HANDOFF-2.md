@@ -1,6 +1,8 @@
 # hydrodactyl-dacatz: round 2
 
-Handoff for Claude Code on the `dacatz-features` branch. Do part A first, then part B. Don't wait for me between them. Same rules as HANDOFF.md: code only, no deploying, no secrets, keep everything behind feature flags, and keep PROGRESS.md updated. **Push the branch when done** (no merge, no PR).
+Handoff for Claude Code. **First, consolidate to one branch:** merge `dacatz-features` into `dacatz` (fast-forward if possible), push `dacatz`, then delete `dacatz-features` locally and on origin. From here on, work and commit directly on `dacatz`.
+
+Then do part A, then part B. Don't wait for me between them. Same rules as HANDOFF.md: code only, no deploying, no secrets, keep everything behind feature flags, and keep PROGRESS.md updated. **Push `dacatz` when done.**
 
 ## A. Fixes already hotfixed on the live server (commit them so the next build keeps them)
 
