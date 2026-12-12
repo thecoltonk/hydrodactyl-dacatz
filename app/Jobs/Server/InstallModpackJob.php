@@ -164,6 +164,8 @@ class InstallModpackJob extends Job implements ShouldQueue
                 );
             }
             $operation->markAsCompleted($message);
+            // Da Catz: re-run auto-optimize and put Cord back after the wipe.
+            \Pterodactyl\Dacatz\Hooks::modpackInstalled($server);
         } catch (\Throwable $exception) {
             Log::error('Modpack install failed', ['server_id' => $this->server->id, 'error' => $exception->getMessage()]);
             $operation->markAsFailed('Modpack install failed: ' . $exception->getMessage());

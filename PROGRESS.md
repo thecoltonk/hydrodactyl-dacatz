@@ -231,3 +231,69 @@ docs from this sandbox):
 
 Checks: `pnpm build` OK; `tsc` no new errors; PHPUnit 740 tests, same 5 known
 failures as the baseline.
+
+## Phase 5: Auto-optimize — done
+
+Settings: **Admin → Extensions → Auto-optimize → Settings** (`/admin/dacatz/optimize`),
+stored under `settings::dacatz:optimize:*`. Per server: **Settings page →
+"Auto-optimize"** box (owner or admin): on/off, run again, undo, and what was
+added/skipped and why. A rollback notice also shows on the **console page**.
+
+- **When it runs**: `Server::created` (registered by the provider) queues new
+  servers when the extension allows the owner's plan and "On for new servers" is
+  ticked (default on). `dacatz:auto-optimize` (every minute) starts the work only
+  once the server has finished installing, isn't suspended, and has no pending/
+  running `ServerOperation` (so a modpack install finishes first). After every
+  modpack install, a one-line hook in `InstallModpackJob` (`Dacatz\Hooks::
+  modpackInstalled`) queues it again, since the install wipes the files. The same
+  hook also re-installs Cord on that server if it was on, for the same reason.
+- **Mods** (Fabric/Quilt use the `fabric` list, Forge/NeoForge the `forge` list;
+  admin-editable JSON, Modrinth slugs; defaults: Lithium, FerriteCore, ModernFix,
+  Krypton, C2ME, ScalableLux, Chunky / FerriteCore, ModernFix, Lithium, Canary,
+  Chunky). For each: newest release (else beta) for the loader + Minecraft version
+  from `cdn.modrinth.com`. Skipped when: the pack already has it (jar name
+  match), a `skip_if` mod is present (e.g. Lithium vs Canary), it's client-side
+  only, there's no build, Modrinth lists it as **incompatible** with something
+  installed, or it **requires** something not installed. All reasons are shown
+  to the owner.
+- **Paper/Spigot/Purpur**: no mods. `spigot.yml` entity activation ranges and
+  merge radius, `config/paper-world-defaults.yml` despawn ranges, explosion
+  optimisation, entity collisions and spawner tick rate. Other keys are kept.
+  Files that don't exist yet are tuned after the first successful start. Chunky
+  is added as a plugin when pregen is on.
+- **JVM**: when the startup command begins with `java`, the egg's `-Xms/-Xmx/-XX`
+  flags are replaced by Aikar's flags with `-Xms = -Xmx = memory − 15%` (at least
+  384 MB, at most 1.5 GB kept back; servers under 1 GB or with unlimited memory are
+  left alone). The original startup is kept for rollback/undo.
+- **simulation-distance** in `server.properties` from the CPU limit (≤1 core 5,
+  ≤2 6, ≤3 7, ≤4 8, ≤6 9, else 10; unlimited CPU left alone). view-distance is
+  never touched.
+- **Chunky pregen**: `chunky radius <r>` + `chunky start` sent once the first boot
+  succeeds (default radius 1000 blocks, 0 = off).
+- **First-boot safety net** (`AutoOptimizer::watch`, every minute): the boot
+  counts as good once Wings reports `running` for 60 s. It counts as a crash if
+  the server goes offline before that and there's a new `crash-reports/crash-*.txt`
+  or `logs/latest.log` has no "Stopping server" line, or if it sits in `starting`
+  for 15 minutes (then it's killed). On a crash the added mods are deleted, the
+  original startup restored, and the owner gets the notice. Not crashes: the
+  first-start EULA stop, a clean stop, and stop/kill sent through the panel
+  (StartGuard now has a `listen()` hook for that). It never retries by itself.
+- Undo removes the added mods/plugins and restores the startup command; config
+  tweaks (simulation distance, Paper values) are left, as they're harmless.
+- Tests: `tests/Integration/Dacatz/OptimizeTest.php` (13 tests).
+
+Decisions:
+- Ran "after creation" as "after the install finishes" (files don't exist before).
+- Rollback also restores the JVM flags, since a bad heap size can crash a boot as
+  well as a bad mod.
+- If the server is running when auto-optimize runs (manual "Run again"), it is
+  restarted so the watched first boot happens straight away; otherwise it's left
+  offline.
+- "Already has it" is a file-name match (normalised slug/title against jar names).
+  Hash lookups would need every jar downloaded; names are good enough for packs
+  from Modrinth/CurseForge, and the reasons list makes any miss visible.
+- Couldn't reach Modrinth from the sandbox: the default slugs are from memory, and
+  the list is editable in the admin page.
+
+Checks: `pnpm build` OK; `tsc` no new errors; PHPUnit 753 tests, same 5 known
+failures as the baseline.

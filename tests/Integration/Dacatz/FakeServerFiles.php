@@ -20,6 +20,14 @@ class FakeServerFiles extends ServerFiles
     /** @var array<int, array{url: string, path: string}> */
     public array $pulls = [];
 
+    /** @var string[] console commands sent */
+    public array $commands = [];
+
+    /** @var array<string, int> path => modified unix time (default: now) */
+    public array $modified = [];
+
+    public int $syncs = 0;
+
     public function list(Server $server, string $directory): array
     {
         return array_map(fn ($name) => ['name' => $name], $this->names($server, $directory));
@@ -80,5 +88,29 @@ class FakeServerFiles extends ServerFiles
     public function power(Server $server, string $signal): void
     {
         $this->signals[] = $signal;
+    }
+
+    public function command(Server $server, array $commands): void
+    {
+        array_push($this->commands, ...$commands);
+    }
+
+    public function sync(Server $server): void
+    {
+        ++$this->syncs;
+    }
+
+    public function newest(Server $server, string $directory, string $pattern): ?int
+    {
+        $newest = null;
+        $prefix = trim($directory, '/') . '/';
+        foreach (array_keys($this->files) as $path) {
+            if (str_starts_with($path, $prefix) && preg_match($pattern, substr($path, strlen($prefix)))) {
+                $time = $this->modified[$path] ?? time();
+                $newest = max($newest ?? 0, $time);
+            }
+        }
+
+        return $newest;
     }
 }

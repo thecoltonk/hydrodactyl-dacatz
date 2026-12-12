@@ -22,4 +22,13 @@ Route::group([
         Route::get('/', [Client\CordController::class, 'show']);
         Route::put('/', [Client\CordController::class, 'update'])->middleware('throttle:10,1,dacatz-cord');
     });
+
+    // Auto-optimize: per-server toggle, re-run, undo, dismiss the rollback notice.
+    Route::group(['prefix' => '/optimize', 'middleware' => 'extension:auto_optimize'], function () {
+        Route::get('/', [Client\OptimizeController::class, 'show']);
+        Route::put('/', [Client\OptimizeController::class, 'update']);
+        Route::post('/run', [Client\OptimizeController::class, 'run'])->middleware('throttle:5,1,dacatz-optimize');
+        Route::post('/undo', [Client\OptimizeController::class, 'undo'])->middleware('throttle:5,1,dacatz-optimize');
+        Route::post('/dismiss', [Client\OptimizeController::class, 'dismiss']);
+    });
 });

@@ -5,7 +5,6 @@ namespace Pterodactyl\Tests\Integration\Dacatz;
 use Pterodactyl\Models\User;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\Setting;
-use Pterodactyl\Models\EggVariable;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
@@ -72,13 +71,7 @@ class CordTest extends DacatzTestCase
     /** @return array{User, Server} */
     private function fabricServer(array $attributes = []): array
     {
-        [$user, $server] = $this->generateTestAccount();
-        $egg = $server->egg->replicate();
-        $egg->forceFill(['uuid' => \Ramsey\Uuid\Uuid::uuid4()->toString(), 'name' => 'Fabric test', 'features' => ['eula', 'mod/fabric']])->save();
-        EggVariable::factory()->create(['egg_id' => $egg->id, 'env_variable' => 'MINECRAFT_VERSION', 'default_value' => '1.21.1']);
-        $server->forceFill(['egg_id' => $egg->id, 'nest_id' => $egg->nest_id] + $attributes)->save();
-
-        return [$user, $server->refresh()];
+        return $this->minecraftServer(['eula', 'mod/fabric'], '1.21.1', $attributes);
     }
 
     private function enable(User $user, Server $server, array $extra = [])

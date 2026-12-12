@@ -20,9 +20,18 @@ class StartGuard
     {
     }
 
+    /** @var array<int, callable(Server, string): void> told about every signal the panel sent */
+    private array $listeners = [];
+
     public function extend(callable $check): void
     {
         $this->checks[] = $check;
+    }
+
+    /** Be told (after the fact) about every power signal sent through the panel. */
+    public function listen(callable $listener): void
+    {
+        $this->listeners[] = $listener;
     }
 
     /**
@@ -55,6 +64,13 @@ class StartGuard
         $signal = strtolower(trim($signal));
         if ($signal === 'start' || $signal === 'restart') {
             $this->states->markStarted($server);
+        }
+        foreach ($this->listeners as $listener) {
+            try {
+                $listener($server, $signal);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
     }
 

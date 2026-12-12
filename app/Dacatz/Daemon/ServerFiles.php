@@ -9,6 +9,10 @@ use Pterodactyl\Repositories\Wings\DaemonFileRepository as WingsFiles;
 use Pterodactyl\Repositories\Elytra\DaemonFileRepository as ElytraFiles;
 use Pterodactyl\Repositories\Wings\DaemonPowerRepository as WingsPower;
 use Pterodactyl\Repositories\Elytra\DaemonPowerRepository as ElytraPower;
+use Pterodactyl\Repositories\Wings\DaemonServerRepository as WingsServer;
+use Pterodactyl\Repositories\Elytra\DaemonServerRepository as ElytraServer;
+use Pterodactyl\Repositories\Wings\DaemonCommandRepository as WingsCommand;
+use Pterodactyl\Repositories\Elytra\DaemonCommandRepository as ElytraCommand;
 
 /**
  * The modpack installer's daemon helper plus the few extra file and power
@@ -69,6 +73,49 @@ class ServerFiles extends ModpackDaemon
             $repository->setServer($server)->send($signal);
         } catch (DaemonConnectionException) {
         }
+    }
+
+    /** Run console commands on a running server. */
+    public function command(Server $server, array $commands): void
+    {
+        $repository = $this->isWings($server) ? app(WingsCommand::class) : app(ElytraCommand::class);
+        $repository->setServer($server)->send($commands);
+    }
+
+    /** Push the panel's copy of the server config (startup, limits) to the daemon. */
+    public function sync(Server $server): void
+    {
+        $repository = $this->isWings($server) ? app(WingsServer::class) : app(ElytraServer::class);
+        try {
+            $repository->setServer($server)->sync();
+        } catch (DaemonConnectionException) {
+            // The daemon fetches the config again on the next start anyway.
+        }
+    }
+
+    /**
+     * Newest modification time (unix) of the files in a directory whose names
+     * match a pattern, or null when there are none.
+     */
+    public function newest(Server $server, string $directory, string $pattern): ?int
+    {
+        try {
+            $entries = $this->list($server, $directory);
+        } catch (DaemonConnectionException) {
+            return null;
+        }
+        $newest = null;
+        foreach ($entries as $entry) {
+            if (!is_array($entry) || !is_string($entry['name'] ?? null) || !preg_match($pattern, $entry['name'])) {
+                continue;
+            }
+            $time = isset($entry['modified']) ? strtotime((string) $entry['modified']) : false;
+            if ($time !== false && ($newest === null || $time > $newest)) {
+                $newest = $time;
+            }
+        }
+
+        return $newest;
     }
 
     private function repository(Server $server): WingsFiles|ElytraFiles

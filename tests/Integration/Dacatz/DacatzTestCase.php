@@ -3,6 +3,8 @@
 namespace Pterodactyl\Tests\Integration\Dacatz;
 
 use Pterodactyl\Models\User;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Models\EggVariable;
 use Pterodactyl\Models\UserPlan;
 use Pterodactyl\Dacatz\Extensions\Feature;
 use Pterodactyl\Dacatz\Extensions\ExtensionManager;
@@ -59,5 +61,22 @@ abstract class DacatzTestCase extends ClientApiIntegrationTestCase
             'disk' => 102400,
             'servers' => 0,
         ], $attributes));
+    }
+
+    /**
+     * A server (owned by a fresh user) on a copy of the test egg with the given
+     * egg features and Minecraft version variable.
+     *
+     * @return array{User, Server}
+     */
+    protected function minecraftServer(array $features = ['eula', 'mod/fabric'], string $version = '1.21.1', array $attributes = []): array
+    {
+        [$user, $server] = $this->generateTestAccount();
+        $egg = $server->egg->replicate();
+        $egg->forceFill(['uuid' => \Ramsey\Uuid\Uuid::uuid4()->toString(), 'name' => 'Minecraft test ' . implode(',', $features), 'features' => $features])->save();
+        EggVariable::factory()->create(['egg_id' => $egg->id, 'env_variable' => 'MINECRAFT_VERSION', 'default_value' => $version]);
+        $server->forceFill(['egg_id' => $egg->id, 'nest_id' => $egg->nest_id] + $attributes)->save();
+
+        return [$user, $server->refresh()];
     }
 }

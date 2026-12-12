@@ -15,3 +15,6 @@ Route::patch('/box-guard', [Admin\BoxGuardController::class, 'update']);
 
 Route::get('/cord', [Admin\CordController::class, 'index'])->name('admin.dacatz.cord');
 Route::patch('/cord', [Admin\CordController::class, 'update']);
+
+Route::get('/optimize', [Admin\OptimizeController::class, 'index'])->name('admin.dacatz.optimize');
+Route::patch('/optimize', [Admin\OptimizeController::class, 'update']);

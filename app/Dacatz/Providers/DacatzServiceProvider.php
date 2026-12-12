@@ -3,6 +3,8 @@
 namespace Pterodactyl\Dacatz\Providers;
 
 use Illuminate\Routing\Router;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Dacatz\Optimize\AutoOptimizer;
 use Illuminate\Console\Scheduling\Schedule;
 use Pterodactyl\Dacatz\Console\BoxMonitorCommand;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +32,7 @@ class DacatzServiceProvider extends ServiceProvider
 {
     private const COMMANDS = [
         BoxMonitorCommand::class,
+        \Pterodactyl\Dacatz\Console\AutoOptimizeCommand::class,
     ];
 
     public function register(): void
@@ -42,8 +45,10 @@ class DacatzServiceProvider extends ServiceProvider
         $this->app->scoped(NodeCapacity::class);
         $this->app->scoped(BoxGuard::class);
         $this->app->scoped(\Pterodactyl\Dacatz\Cord\CordSettings::class);
+        $this->app->scoped(\Pterodactyl\Dacatz\Optimize\OptimizeSettings::class);
         $this->app->resolving(StartGuard::class, function (StartGuard $guard, $app) {
             $guard->extend($app->make(BoxGuard::class));
+            $guard->listen(fn (Server $server, string $signal) => $app->make(AutoOptimizer::class)->signalSent($server, $signal));
         });
 
         // Every power action passes the start checks (plan limits, box guard).
@@ -61,6 +66,16 @@ class DacatzServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             // Each command returns straight away when its extension is off.
             $schedule->command(BoxMonitorCommand::class)->everyMinute()->withoutOverlapping();
+            $schedule->command(\Pterodactyl\Dacatz\Console\AutoOptimizeCommand::class)->everyMinute()->withoutOverlapping();
+        });
+
+        // Auto-optimize new servers once their install finishes.
+        Server::created(function (Server $server) {
+            try {
+                $this->app->make(AutoOptimizer::class)->serverCreated($server);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         });
 
         $this->loadViewsFrom(resource_path('views/dacatz'), 'dacatz');
