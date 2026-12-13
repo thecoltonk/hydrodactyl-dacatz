@@ -25,21 +25,28 @@ prime fabric "https://meta.fabricmc.net/v2/versions/loader/$MC/$loader/$installe
 paper=$(curl -fsSL https://fill.papermc.io/v3/projects/paper/versions/$MC/builds/latest | python3 -c 'import json,sys;print(json.load(sys.stdin)["downloads"]["server:default"]["url"])')
 prime paper "$paper"
 
-python3 - "$E2E/.runtime/seed.json" <<'PY' | while read -r uuid egg port; do
+python3 - "$E2E/.runtime/seed.json" <<'PY' | while read -r uuid egg port id; do
 import json, sys
 for s in json.load(open(sys.argv[1]))["servers"].values():
-    print(s["uuid"], s["egg"], s["port"])
+    print(s["uuid"], s["egg"], s["port"], s["id"])
 PY
     dir="$VOLUMES/$uuid"
     [ -d "$dir" ] || { echo "no volume for $uuid (is Wings up?)" >&2; exit 1; }
     if [ ! -f "$dir/.e2e-staged" ] || [ "${E2E_RESTAGE:-0}" = 1 ]; then
         find "$dir" -mindepth 1 -delete
-        cp -a "$CACHE/prime-$egg/." "$dir/"
+        # Plain copy, not -a: the files must look as new as a real install's, or
+        # the panel's version detection treats them as left over from before it.
+        cp -R "$CACHE/prime-$egg/." "$dir/"
         rm -f "$dir/.primed"
         echo "eula=true" > "$dir/eula.txt"
         printf 'server-port=%s\nonline-mode=false\nmotd=e2e %s\nview-distance=4\nsimulation-distance=4\nspawn-protection=0\nenforce-secure-profile=false\n' "$port" "$egg" > "$dir/server.properties"
         touch "$dir/.e2e-staged"
     fi
     chown -R pterodactyl:pterodactyl "$dir"
+    # Like production's existing servers: the egg variable says "latest" while
+    # the files are 1.21.11. (Creating the server pinned "latest" to the newest
+    # release, which these staged files aren't.)
+    docker compose -f "$E2E/compose.yaml" exec -T panel php tests/e2e/stack/probe.php variable \
+        "{\"server\":$id,\"name\":\"MINECRAFT_VERSION\",\"value\":\"latest\"}" < /dev/null > /dev/null
     echo "staged $egg -> $uuid"
 done

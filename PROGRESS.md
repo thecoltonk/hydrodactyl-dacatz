@@ -688,3 +688,89 @@ Feature flag `minecraft_versions` ("Minecraft version picker", per plan). Migrat
   create with a version. Also `OptimizeTest::testCrashBetweenTwoTicksIsStillCaught`
   and `PlanLimitModesTest::testStartChecksReadFreshStatesFromTheNode` for the
   round-2 fixes.
+
+# Test run
+
+Harness: `tests/e2e/` (see above). The full report from the last run is written
+to `tests/e2e/.runtime/results/report.md`; screenshots go to
+`tests/e2e/screenshots/` (both gitignored).
+
+## First run: round 2 as it was on `dacatz`
+
+**In game: 3 of 12 passed.**
+
+| check | result | cause |
+|---|---|---|
+| version.fabric / version.paper | FAIL | detected 26.4 (upstream "latest"), the servers run 1.21.11 |
+| optimize.run | FAIL | optimized for 26.4; the 26.4 Lithium crashed the server in 3 s |
+| optimize.rollback | FAIL | the crash landed between two scheduler ticks, so no rollback |
+| sleep.stop | FAIL | slept fine, but the spare server's start was refused: the stale 10 s state cache still counted the stopped server |
+| limits.concurrent | pass | panel 409 and doorbell kick, same message |
+| doorbell.ping | pass | |
+| doorbell.wake | pass | |
+| doorbell.ratelimit | FAIL | the doorbell's 3-minute hold kept it off the port after a quick re-sleep |
+| doorbell.release | FAIL | same hold: there was no doorbell listening to release |
+| limits.box | FAIL | panel refused correctly; the doorbell kick couldn't be tested (same hold) |
+| cord.install | FAIL | "no build for Fabric on Minecraft 26.4" |
+
+**UI: 44 of 77 page runs had findings; all 12 checkbox runs passed** (after fixing a
+false negative in the harness: the styled tick is drawn outside the label box).
+Desktop sizes (laptop, desktop, ultrawide) were clean apart from the Settings
+clipping. Phones and the iPad Mini had:
+
+- Settings cards cut off at the bottom (all phones): `TitledGreyBox` `h-full`.
+- Text under 12 px: bottom nav labels, plan dialog labels, AdminLTE `.small`,
+  `<small>` and `code` (11–11.9 px).
+- Tap targets under 32 px: sidebar and server row buttons, the login "Forgot
+  password" link, the optimize notice's Dismiss, tabs, the plan dialog's range
+  sliders (8 px) and number inputs (30 px), the console input (20 px), the Settings
+  radios and checkboxes, every admin checkbox row (20 px), `input-sm`/`select-sm`
+  (30 px), the bare per-node checkbox on Box guard, and the Extensions page names.
+- Admin tables cut descriptions off on phones (`.table-responsive` stops wrapping).
+- Dialogs taller than the screen couldn't be scrolled on the iPhone SE.
+
+All of these were fixed (see "Round-2 bugs the harness found"). Two harness rules
+were tuned rather than the app: text labels that only focus an input aren't tap
+targets, and a 32 px button measured as 31.9 px passes.
+
+## Final run: round 2 fixes + HANDOFF-3, on a freshly seeded stack
+
+_Pending: the final run is in progress; results are added when it finishes._
+
+## Other checks
+
+- PHPUnit, full suite: 787 tests, 5 failures, the same 5 known ones as before
+  this round (`CreateServerSubuserTest` ×4: the fork removed creating accounts by
+  email; `FqdnTest::testResolvableDomainPasses`: no DNS in the sandbox).
+  `tests/Integration/Dacatz`: 93 tests, all pass.
+- `tsc --noEmit`: no new errors against the baseline. Prettier: new and changed
+  files are clean (`ServerRow.tsx` was already unformatted upstream).
+- `pnpm build`: OK. `dacatz-doorbell`: `go vet` and `go test -race` pass.
+
+## What couldn't be tested, and why
+
+- **Real iPhone Safari.** WebKit can't be downloaded in this sandbox (blocked
+  host), so the iPhone SE and iPhone 15 Pro profiles ran on Chromium with the
+  iPhone viewport, scale, touch and user agent. Layout and sizes are covered;
+  WebKit-only rendering quirks aren't. `ui/run.js` uses WebKit automatically
+  where it's installed.
+- **Discord.** No bot token or reachable Discord here. Cord was checked up to
+  "right build, libraries and config in place, mod loads, server finishes
+  starting", with a placeholder token, as TESTING.md asks. Wisard DMs (sleep,
+  doorbell, box alerts) were not exercised end to end.
+- **IPv6.** The sandbox kernel has none, so Wings runs on an IPv4-only bridge and
+  the doorbell was only tested on IPv4.
+- **Exact auto-sleep timing.** With a 1-minute timeout the server stopped
+  3–4 minutes after the last player left: the monitor runs once a minute and
+  needs two empty readings, plus the stop itself. Expected, but slower than the
+  setting suggests.
+- **Online-mode logins.** mineflayer joined with offline auth (servers run
+  `online-mode=false`); the doorbell reads the name from Login Start the same way
+  either way.
+- **Forge, NeoForge, Quilt, Purpur servers.** Only Fabric and Paper were run
+  (TESTING.md's scope and the VM budget). Their version detection and lists are
+  covered by PHPUnit with recorded API responses.
+- **Pin on install with a real install script.** The test servers are staged
+  from cached jars instead of running the egg install (no downloads inside Wings
+  containers here). Pinning is covered by PHPUnit; the stage step resets the
+  variable to "latest" to match production's existing servers.
