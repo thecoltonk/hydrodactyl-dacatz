@@ -735,7 +735,40 @@ targets, and a 32 px button measured as 31.9 px passes.
 
 ## Final run: round 2 fixes + HANDOFF-3, on a freshly seeded stack
 
-_Pending: the final run is in progress; results are added when it finishes._
+**In game: 12 of 12 passed.** (Fabric 1.21.11 and Paper 1.21.11, egg variable
+"latest", as in production.)
+
+| check | result | what it showed |
+|---|---|---|
+| version.fabric | pass | 1.21.11 from `.fabric/server/` (not guessed) |
+| version.paper | pass | 1.21.11 from `cache/mojang_1.21.11.jar`, and from the log once started |
+| optimize.run | pass | 5 mods for 1.21.11 (Lithium, FerriteCore, Krypton, C2ME, ScalableLux; ModernFix has no 1.21.11 build, Chunky needs Fabric API); boots, bot joins, marked done |
+| optimize.rollback | pass | a broken jar crashed the first start; the 5 mods were removed and the notice shows in the client API |
+| sleep.stop | pass | stopped and marked sleeping 185 s after the bot left (1-minute setting); the spare server then started on the freed quota |
+| limits.concurrent | pass | panel 409 and doorbell kick: "Stop something first: your running servers use 2 GB of your 2.5 GB RAM, and this server needs 2 GB to start it." |
+| doorbell.ping | pass | MOTD "💤 Sleeping, join to wake", version "Sleeping"; stays offline |
+| doorbell.wake | pass | kick "Waking up, rejoin in about a minute"; server starts; bot rejoins; no bind failure |
+| doorbell.ratelimit | pass | second join within 2 minutes: "It was woken a moment ago. Give it a minute, then rejoin."; stays offline |
+| doorbell.release | pass | panel Start while the doorbell held the port: clean start, bot joins |
+| limits.box | pass | panel 409 and doorbell kick: "The machine this server runs on (e2e-node) only has 0.93 GB RAM free, and it needs 2 GB to start it. …" |
+| cord.install | pass | SDLink 3.4.5 Universal for Fabric 1.21.11, plus CraterLib and Fabric API; config from the template; the mod loads and the server finishes starting; turning Cord off removes the jar |
+
+**UI: 77 of 77 page runs and 12 of 12 checkbox runs passed**, on all seven devices
+(iPhone SE, iPhone 15 Pro, Pixel 7, iPad Mini, laptop 1366×768, desktop 1920×1080,
+ultrawide 2560×1080) and all eleven pages, including the version picker in the
+create dialog and the Minecraft version card in Settings. Every admin checkbox
+shows its tick, saves, survives a reload and can be put back.
+
+Found and fixed during the reruns, besides round 2's bugs: Cord didn't install
+SDLink's library mods (see above); the Extensions page names were 20 px tap
+targets; the version card didn't say that "latest" means a reinstall moves the
+server to the newest release. Harness fixes: power goes to `/servers/wings/{id}`,
+a crashing start fails fast instead of waiting 4 minutes, checkboxes are found by
+id/name (a one-shot "clear token" box disappears after Save), and staged server
+files get fresh timestamps.
+
+The test machine rebooted once during the reruns; the stack was brought back with
+`run.sh up` (a fresh database), and this final run was made on that fresh stack.
 
 ## Other checks
 
@@ -761,7 +794,7 @@ _Pending: the final run is in progress; results are added when it finishes._
 - **IPv6.** The sandbox kernel has none, so Wings runs on an IPv4-only bridge and
   the doorbell was only tested on IPv4.
 - **Exact auto-sleep timing.** With a 1-minute timeout the server stopped
-  3–4 minutes after the last player left: the monitor runs once a minute and
+  185–216 s after the last player left: the monitor runs once a minute and
   needs two empty readings, plus the stop itself. Expected, but slower than the
   setting suggests.
 - **Online-mode logins.** mineflayer joined with offline auth (servers run
