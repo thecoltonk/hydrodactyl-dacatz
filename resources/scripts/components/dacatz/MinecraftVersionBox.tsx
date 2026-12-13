@@ -90,6 +90,13 @@ const MinecraftVersionBox = () => {
                     </p>
                 )}
 
+                {editable && !data.guessed && data.version && current.toLowerCase() === 'latest' && (
+                    <p className='text-xs text-cream-400/70'>
+                        The version setting is &quot;latest&quot;, so a reinstall would move this server to the newest
+                        release. Pick {data.version} to keep it where it is.
+                    </p>
+                )}
+
                 {editable && (
                     <>
                         <MinecraftVersionSelect

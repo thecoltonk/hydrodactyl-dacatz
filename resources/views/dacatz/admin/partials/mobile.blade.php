@@ -22,5 +22,8 @@
     /* Styled checkboxes: the label is the target; give the row 32px and keep the box centred in it. */
     .content-wrapper .checkbox label { min-height: 32px; padding-top: 6px; padding-bottom: 6px; }
     .content-wrapper .checkbox label::before, .content-wrapper .checkbox label::after { top: 8px; }
+    /* Plain labels that toggle a table row's checkbox (Extensions names, plan pickers). */
+    .content-wrapper td > label[for], .content-wrapper td label.small { display: inline-block; min-height: 32px; line-height: 32px; margin-bottom: 0; }
+    .content-wrapper td > input[type=checkbox] { width: 20px; height: 20px; margin: 6px 0; }
   }
 </style>

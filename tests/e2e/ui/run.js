@@ -136,7 +136,16 @@ async function main() {
     results.stubbedExternal = [...stubbed];
     results.finished = new Date().toISOString();
     fs.mkdirSync(path.join(RT, 'results'), { recursive: true });
-    fs.writeFileSync(path.join(RT, 'results', 'ui.json'), JSON.stringify(results, null, 2));
+    // A partial run (--device / --page) replaces only its own entries.
+    const file = path.join(RT, 'results', 'ui.json');
+    if ((arg('device') || arg('page')) && fs.existsSync(file)) {
+        const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const same = (a, b) => a.device === b.device && a.page === b.page;
+        for (const kind of ['pages', 'checkboxes']) {
+            results[kind] = [...old[kind].filter((o) => !results[kind].some((n) => same(o, n))), ...results[kind]];
+        }
+    }
+    fs.writeFileSync(file, JSON.stringify(results, null, 2));
     await chrome.close();
     if (safari) await safari.close();
     const bad = results.pages.filter((p) => Object.values(p.checks).some((c) => !c.pass)).length + results.checkboxes.filter((c) => !c.pass).length;
@@ -171,7 +180,16 @@ async function checkboxRoundTrip(page, spec, deviceName) {
     const togglable = boxes.filter((b) => b.visible && !(spec.skip || []).includes(b.name));
     if (togglable.length === 0) return { device: deviceName, page: spec.name, pass: true, count: 0, details: ['no checkboxes'] };
 
-    const target = (box) => (box.hasLabel ? page.locator(`label[for="${box.id}"]`) : page.locator('form input[type=checkbox]').nth(box.index));
+    // Look boxes up by id/name, not position: a one-shot action (e.g. "clear
+    // token") can disappear after Save and shift every index after it.
+    const key = (box) => box.id || box.name || `#${box.index}`;
+    const input = (box) =>
+        box.id ? page.locator(`input[type=checkbox][id="${box.id}"]`)
+            : box.name ? page.locator(`form input[type=checkbox][name="${box.name}"]`).first()
+            : page.locator('form input[type=checkbox]').nth(box.index);
+    const states = () =>
+        page.$$eval('form input[type=checkbox]', (inputs) => Object.fromEntries(inputs.map((i, n) => [i.id || i.name || `#${n}`, i.checked])));
+    const target = (box) => (box.hasLabel ? page.locator(`label[for="${box.id}"]`) : input(box));
     const flipAll = async (list, label) => {
         for (const box of list) {
           try {
@@ -188,7 +206,7 @@ async function checkboxRoundTrip(page, spec, deviceName) {
             await handle.click();
             await page.waitForTimeout(250); // border/color transition
             const after = await shot();
-            const now = await page.locator('form input[type=checkbox]').nth(box.index).isChecked();
+            const now = await input(box).isChecked();
             const expected = label === 'flip' ? !box.checked : box.checked;
             if (now !== expected) details.push(`${box.name || box.id}: click didn't change the checkbox`);
             if (before.equals(after)) details.push(`${box.name || box.id}: tick didn't visibly change (${label})`);
@@ -210,21 +228,23 @@ async function checkboxRoundTrip(page, spec, deviceName) {
         await flipAll(list, 'flip');
         await save(form);
         await page.goto(url, { waitUntil: 'networkidle' });
+        const current = await states();
         for (const box of list) {
             if ((spec.actions || []).includes(box.name)) continue; // one-shot actions (e.g. "clear token") don't persist
-            const now = await page.locator('form input[type=checkbox]').nth(box.index).isChecked();
-            if (now === box.checked) details.push(`${box.name || box.id}: didn't survive Save + reload`);
+            if (!(key(box) in current)) details.push(`${box.name || box.id}: gone after Save + reload`);
+            else if (current[key(box)] === box.checked) details.push(`${box.name || box.id}: didn't survive Save + reload`);
         }
         // Put it back.
-        const current = await page.$$eval('form input[type=checkbox]', (inputs) => inputs.map((i) => i.checked));
-        const back = list.filter((b) => current[b.index] !== b.checked).map((b) => ({ ...b, checked: current[b.index] }));
+        const back = list
+            .filter((b) => key(b) in current && current[key(b)] !== b.checked)
+            .map((b) => ({ ...b, checked: current[key(b)] }));
         await flipAll(back, 'flip');
         await save(form);
         await page.goto(url, { waitUntil: 'networkidle' });
-        const restored = await page.$$eval('form input[type=checkbox]', (inputs) => inputs.map((i) => i.checked));
+        const restored = await states();
         for (const box of list) {
             if ((spec.actions || []).includes(box.name)) continue;
-            if (restored[box.index] !== box.checked) details.push(`${box.name || box.id}: couldn't restore`);
+            if (restored[key(box)] !== box.checked) details.push(`${box.name || box.id}: couldn't restore`);
         }
     }
     return { device: deviceName, page: spec.name, pass: details.length === 0, count: togglable.length, details };
