@@ -85,15 +85,25 @@ class AutoOptimizer
         ])->save();
     }
 
-    /** A stop/kill sent through the panel during the first boot isn't a crash. */
+    /**
+     * A start through the panel begins the first boot right away: a server that
+     * crashes within seconds would otherwise be offline again before the next
+     * scheduler tick and never be noticed (found by tests/e2e). A stop/kill
+     * during the first boot isn't a crash.
+     */
     public function signalSent(Server $server, string $signal): void
     {
-        if ($signal !== 'stop' && $signal !== 'kill') {
+        $signal = strtolower(trim($signal));
+        $rows = OptimizeServer::query()->where('server_id', $server->id)
+            ->where('status', OptimizeServer::STATUS_AWAITING_BOOT);
+        if ($signal === 'start' || $signal === 'restart') {
+            $rows->whereNull('boot_started_at')->update(['boot_started_at' => now(), 'boot_checks' => 0]);
+
             return;
         }
-        OptimizeServer::query()->where('server_id', $server->id)
-            ->where('status', OptimizeServer::STATUS_AWAITING_BOOT)
-            ->update(['boot_started_at' => null, 'boot_checks' => 0]);
+        if ($signal === 'stop' || $signal === 'kill') {
+            $rows->update(['boot_started_at' => null, 'boot_checks' => 0]);
+        }
     }
 
     // ---- Scheduler --------------------------------------------------------
@@ -143,7 +153,7 @@ class AutoOptimizer
                 'status' => OptimizeServer::STATUS_SKIPPED,
                 'notice' => $target['kind'] === null
                     ? 'Not a modded or Paper/Spigot Minecraft server, so there was nothing to optimize.'
-                    : 'Could not tell which Minecraft version this server runs.',
+                    : 'Could not tell which Minecraft version this server runs. Start it once, then run auto-optimize again.',
             ])->save();
 
             return;
@@ -190,7 +200,7 @@ class AutoOptimizer
                     $added[] = ['file' => $build['filename'], 'dir' => 'plugins', 'slug' => 'chunky', 'title' => 'Chunky', 'version_id' => $build['version_id']];
                     $hasChunky = true;
                 } else {
-                    $skipped[] = ['slug' => 'chunky', 'title' => 'Chunky', 'reason' => 'no build for this server version'];
+                    $skipped[] = ['slug' => 'chunky', 'title' => 'Chunky', 'reason' => sprintf('no build for %s %s', ucfirst((string) $target['loader']), $target['minecraft'])];
                 }
             }
         }

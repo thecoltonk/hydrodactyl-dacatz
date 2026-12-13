@@ -133,7 +133,7 @@ const MobileSidebarToggle = memo(() => {
         <button
             type='button'
             onClick={toggleMobile}
-            className='lg:hidden p-1 rounded-full hover:bg-mocha-400 transition shrink-0'
+            className='lg:hidden inline-flex size-9 items-center justify-center rounded-full hover:bg-mocha-400 transition shrink-0'
             aria-label='Open menu'
         >
             <HugeiconsIcon size={20} strokeWidth={2} icon={Menu02Icon} />

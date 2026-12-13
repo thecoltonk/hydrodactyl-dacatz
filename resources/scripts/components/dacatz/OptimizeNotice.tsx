@@ -19,7 +19,7 @@ const OptimizeNotice = () => {
                 <span>{data.notice}</span>
                 <button
                     type='button'
-                    className='text-xs underline'
+                    className='min-h-8 px-2 text-xs underline'
                     onClick={() => optimizeAction(uuid, 'dismiss').then((state) => mutate(state, false))}
                 >
                     Dismiss

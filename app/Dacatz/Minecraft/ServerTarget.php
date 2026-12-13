@@ -2,25 +2,22 @@
 
 namespace Pterodactyl\Dacatz\Minecraft;
 
+use Pterodactyl\Models\Egg;
 use Pterodactyl\Models\Server;
-use Pterodactyl\Services\Modpacks\ModrinthModpacks;
-use Pterodactyl\Services\Modpacks\ModpackException;
 use Pterodactyl\Services\Marketplace\DestinationResolver;
 
 /**
  * Works out what a Minecraft server runs: its loader (from the egg features,
- * the same way the marketplace does) and its Minecraft version (from the egg
- * variables the modpack installer sets; "latest" resolves to the newest
- * release Modrinth knows about).
+ * the same way the marketplace does) and the Minecraft version it really runs
+ * (VersionDetector: server log, loader files, then the egg variable; "latest"
+ * only as a flagged guess).
  */
 class ServerTarget
 {
     public const MOD_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge'];
     public const PLUGIN_LOADERS = ['paper', 'purpur', 'folia', 'spigot', 'bukkit'];
 
-    private const VERSION_VARIABLES = ['MINECRAFT_VERSION', 'MC_VERSION', 'VERSION'];
-
-    public function __construct(private DestinationResolver $resolver, private ModrinthModpacks $modrinth)
+    public function __construct(private DestinationResolver $resolver, private VersionDetector $detector)
     {
     }
 
@@ -30,61 +27,77 @@ class ServerTarget
     public function detect(Server $server): array
     {
         $server->loadMissing('egg');
-        $features = array_values(array_filter((array) ($server->egg?->inherit_features ?? []), 'is_string'));
-
-        $loader = null;
-        $kind = null;
-        foreach ($this->resolver->loaders($features, 'mod') as $candidate) {
-            if (in_array($candidate, self::MOD_LOADERS, true)) {
-                [$loader, $kind] = [$candidate, 'mod'];
-                break;
-            }
-        }
-        if ($loader === null) {
-            foreach ($this->resolver->loaders($features, 'plugin') as $candidate) {
-                if (in_array($candidate, self::PLUGIN_LOADERS, true)) {
-                    [$loader, $kind] = [$candidate, 'plugin'];
-                    break;
-                }
-            }
-        }
+        [$loader, $kind] = $this->loaderAndKind($server->egg);
 
         return ['loader' => $loader, 'kind' => $kind, 'minecraft' => $this->minecraft($server)];
     }
 
-    public function minecraft(Server $server): ?string
+    /** The server's mod/plugin loader (fabric, paper, ...), from its egg's features. */
+    public function loader(Server $server): ?string
     {
-        $values = [];
-        foreach ($server->variables()->get() as $variable) {
-            $values[$variable->env_variable] = trim((string) ($variable->server_value ?? $variable->default_value ?? ''));
+        $server->loadMissing('egg');
+
+        return $this->loaderAndKind($server->egg)[0];
+    }
+
+    public function loaderForEgg(?Egg $egg): ?string
+    {
+        return $this->loaderAndKind($egg)[0];
+    }
+
+    /**
+     * For the create screen's version picker: which loader's versions to offer
+     * and which egg variable takes the pick. Null for non-Minecraft eggs and
+     * eggs whose version an admin locked.
+     *
+     * @return array{loader: string|null, variable: string}|null
+     */
+    public function pickerForEgg(Egg $egg): ?array
+    {
+        $loader = $this->loaderForEgg($egg);
+        $features = array_map('strtolower', array_filter((array) ($egg->inherit_features ?? []), 'is_string'));
+        if ($loader === null && !in_array('eula', $features, true)) {
+            return null;
         }
-        foreach (self::VERSION_VARIABLES as $name) {
-            $value = $values[$name] ?? '';
-            if ($value === '') {
-                continue;
-            }
-            if (strtolower($value) === 'latest') {
-                return $this->latestRelease();
-            }
-            if (preg_match('/\A[0-9A-Za-z][0-9A-Za-z.\-_]{0,31}\z/', $value)) {
-                return $value;
+        $variables = $egg->relationLoaded('variables') ? $egg->variables : $egg->variables()->get();
+        foreach (VersionDetector::VARIABLES as $name) {
+            $variable = $variables->firstWhere('env_variable', $name);
+            if ($variable !== null) {
+                return $variable->user_editable ? ['loader' => $loader, 'variable' => $name] : null;
             }
         }
 
         return null;
     }
 
-    private function latestRelease(): ?string
+    /** @return array{0: string|null, 1: 'mod'|'plugin'|null} */
+    private function loaderAndKind(?Egg $egg): array
     {
-        try {
-            foreach ($this->modrinth->api('/tag/game_version') as $row) {
-                if (is_array($row) && ($row['version_type'] ?? null) === 'release' && is_string($row['version'] ?? null)) {
-                    return $row['version'];
-                }
+        $features = array_values(array_filter((array) ($egg?->inherit_features ?? []), 'is_string'));
+
+        foreach ($this->resolver->loaders($features, 'mod') as $candidate) {
+            if (in_array($candidate, self::MOD_LOADERS, true)) {
+                return [$candidate, 'mod'];
             }
-        } catch (ModpackException) {
+        }
+        foreach ($this->resolver->loaders($features, 'plugin') as $candidate) {
+            if (in_array($candidate, self::PLUGIN_LOADERS, true)) {
+                return [$candidate, 'plugin'];
+            }
         }
 
-        return null;
+        return [null, null];
+    }
+
+    /** The Minecraft version the server really runs (see VersionDetector). */
+    public function minecraft(Server $server): ?string
+    {
+        return $this->version($server)['version'];
+    }
+
+    /** @return array{version: string|null, source: string|null, guessed: bool, detail: string|null} */
+    public function version(Server $server): array
+    {
+        return $this->detector->detect($server, $this->loader($server));
     }
 }

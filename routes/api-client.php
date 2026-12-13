@@ -68,6 +68,7 @@ Route::prefix('/account')->middleware(AccountSubject::class)->group(function () 
     Route::middleware('extension:plans')->group(function () {
         Route::get('/plan', [Client\SelfServiceController::class, 'show']);
         Route::post('/plan/servers', [Client\SelfServiceController::class, 'store'])->middleware('throttle:3,10,self-service-create');
+        Route::get('/plan/minecraft-versions', [Client\SelfServiceController::class, 'minecraftVersions'])->middleware(['extension:minecraft_versions', 'throttle:30,1,self-service-minecraft']);
         Route::get('/plan/modpacks/search', [Client\SelfServiceController::class, 'modpackSearch'])->middleware(['extension:modpacks', 'throttle:40,1,self-service-modpacks']);
         Route::get('/plan/modpacks/versions', [Client\SelfServiceController::class, 'modpackVersions'])->middleware(['extension:modpacks', 'throttle:40,1,self-service-modpacks']);
     });

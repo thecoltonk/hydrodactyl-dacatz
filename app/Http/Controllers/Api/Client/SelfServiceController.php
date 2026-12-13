@@ -49,7 +49,7 @@ class SelfServiceController extends ClientApiController
                 ? app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->runningUsage($user)
                 : null,
             'minimum' => ['memory' => PlanService::MIN_MEMORY, 'cpu' => PlanService::MIN_CPU, 'disk' => PlanService::MIN_DISK],
-            'eggs' => $plan === null ? [] : $this->plans->eggs(),
+            'eggs' => $plan === null ? [] : $this->plans->eggs($user),
             'curseforge' => $plan !== null && $this->curseforge->configured(),
             // Da Catz box guard: room on the roomiest machine a new server could land on.
             'box' => $plan === null ? null : app(\Pterodactyl\Dacatz\BoxGuard\BoxGuard::class)->bestFreeForCreate($user),
@@ -83,6 +83,7 @@ class SelfServiceController extends ClientApiController
                 'docker_image' => (string) $pack['docker_image'],
                 'environment' => (array) $pack['environment'],
             ],
+            $pack === null ? $this->minecraftEnvironment($request) : [],
         );
 
         Activity::event('user:server.self-service-create')
@@ -109,6 +110,62 @@ class SelfServiceController extends ClientApiController
             'uuid' => $server->uuid,
             'operation_id' => $operationId,
         ], 201);
+    }
+
+    /**
+     * Da Catz version picker: the Minecraft versions offered for an egg.
+     */
+    public function minecraftVersions(Request $request): JsonResponse
+    {
+        $this->requirePlan($request);
+        $data = $request->validate(['egg_id' => 'required|integer|min:1', 'snapshots' => 'sometimes|boolean']);
+        $picker = $this->pickerFor((int) $data['egg_id']);
+        if ($picker === null) {
+            throw new HttpException(404, 'That game has no Minecraft version to pick.');
+        }
+        $versions = app(\Pterodactyl\Dacatz\Minecraft\MinecraftVersions::class);
+
+        return response()->json([
+            'loader' => $picker['loader'],
+            'versions' => $versions->list($picker['loader'], $request->boolean('snapshots')),
+            'latest' => $versions->latest($picker['loader']),
+        ]);
+    }
+
+    /**
+     * The picked Minecraft version as an egg variable, checked against the
+     * loader's version list. Empty when nothing was picked or the picker is off.
+     *
+     * @return array<string, string>
+     */
+    private function minecraftEnvironment(CreatePlanServerRequest $request): array
+    {
+        $version = trim((string) $request->input('minecraft_version', ''));
+        $user = $request->user();
+        if ($version === '' || !app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)->allows(\Pterodactyl\Dacatz\Extensions\Feature::MINECRAFT_VERSIONS, $user, $user)) {
+            return [];
+        }
+        $picker = $this->pickerFor((int) $request->input('egg_id', 0));
+        if ($picker === null) {
+            return [];
+        }
+        if (strtolower($version) === 'latest') {
+            return [$picker['variable'] => 'latest'];
+        }
+        $versions = app(\Pterodactyl\Dacatz\Minecraft\MinecraftVersions::class);
+        if (!$versions::looksLikeVersion($version) || $versions->known($picker['loader'], $version) === false) {
+            throw new HttpException(422, sprintf('Minecraft %s is not available for %s.', $version, $picker['loader'] ? ucfirst($picker['loader']) : 'that game'));
+        }
+
+        return [$picker['variable'] => $version];
+    }
+
+    /** @return array{loader: string|null, variable: string}|null */
+    private function pickerFor(int $eggId): ?array
+    {
+        $egg = \Pterodactyl\Models\Egg::query()->with('variables')->find($eggId);
+
+        return $egg === null ? null : app(\Pterodactyl\Dacatz\Minecraft\ServerTarget::class)->pickerForEgg($egg);
     }
 
     public function modpackSearch(Request $request): JsonResponse

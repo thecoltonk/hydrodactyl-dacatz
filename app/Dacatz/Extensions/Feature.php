@@ -16,6 +16,7 @@ final class Feature
     public const AUTO_OPTIMIZE = 'auto_optimize';
     public const AUTO_SLEEP = 'auto_sleep';
     public const DOORBELL = 'doorbell';
+    public const MINECRAFT_VERSIONS = 'minecraft_versions';
 
     /**
      * name, description, and whether access can be limited to some plans.
@@ -65,6 +66,11 @@ final class Feature
         self::DOORBELL => [
             'name' => 'Wake on join (doorbell)',
             'description' => 'A small daemon on each node holds sleeping servers\' ports, shows "sleeping" in the server list, and wakes the server when someone joins. Needs Auto-sleep.',
+            'per_plan' => true,
+        ],
+        self::MINECRAFT_VERSIONS => [
+            'name' => 'Minecraft version picker',
+            'description' => 'Pick the Minecraft version when creating a server and change it from Settings. "Latest" is pinned to the real version once the server installs.',
             'per_plan' => true,
         ],
     ];

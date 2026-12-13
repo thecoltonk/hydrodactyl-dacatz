@@ -349,10 +349,10 @@ const Console = () => {
                 </div>
 
                 {canSendCommands && (
-                    <div className='w-full shrink-0 rounded-b-2xl rounded-t-none border border-t-0 border-mocha-300 bg-mocha-400 p-2 text-zinc-100 flex px-(--padding-x) relative [--padding-x:--spacing(4)] text-sm'>
+                    <div className='w-full shrink-0 rounded-b-2xl rounded-t-none border border-t-0 border-mocha-300 bg-mocha-400 py-1 text-zinc-100 flex items-center px-(--padding-x) relative [--padding-x:--spacing(4)] text-sm'>
                         <input
                             ref={inputRef}
-                            className='w-full'
+                            className='w-full min-h-8'
                             type={'text'}
                             placeholder={'Enter a command'}
                             aria-label={'Console command input.'}

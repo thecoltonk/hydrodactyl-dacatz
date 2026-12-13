@@ -1,0 +1,24 @@
+{
+  "name": "dacatz-e2e",
+  "private": true,
+  "description": "UI (Playwright) and in-game (mineflayer) tests against the local staging stack. Run ./run.sh.",
+  "type": "commonjs",
+  "scripts": {
+    "ui": "playwright test -c ui/playwright.config.js",
+    "game": "node game/run.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
+    "@fontsource/source-code-pro": "^5.3.2",
+    "@highlightjs/cdn-assets": "^11.6.0",
+    "bootstrap-icons": "^1.11.3",
+    "font-awesome": "^4.7.0",
+    "ionicons": "^2.0.1",
+    "jets": "^0.14.1",
+    "lodash": "^4.17.10",
+    "minecraft-protocol": "^1.60.0",
+    "mineflayer": "^4.33.0",
+    "playwright": "^1.63.0"
+  }
+}

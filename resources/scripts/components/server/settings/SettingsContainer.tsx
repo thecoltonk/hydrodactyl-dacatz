@@ -11,6 +11,7 @@ import ServerHeader from '@/components/server/header/ServerHeader';
 import ReinstallServerBox from '@/components/server/settings/ReinstallServerBox';
 import { Button } from '@/components/ui/button';
 import CordBox from '@/components/dacatz/CordBox';
+import MinecraftVersionBox from '@/components/dacatz/MinecraftVersionBox';
 import OptimizeBox from '@/components/dacatz/OptimizeBox';
 import SleepBox from '@/components/dacatz/SleepBox';
 
@@ -47,40 +48,41 @@ const SettingsContainer = () => {
                 <Can action={'settings.reinstall'}>
                     <ReinstallServerBox />
                 </Can>
+                <MinecraftVersionBox />
                 <SleepBox />
                 <OptimizeBox />
                 <CordBox />
                 <TitledGreyBox title={'Debug Information'}>
-                    <div className={`flex items-center justify-between text-sm`}>
+                    <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm`}>
                         <p>Node</p>
-                        <code className={`font-mono bg-zinc-900 rounded-sm py-1 px-2`}>{node}</code>
+                        <code className={`font-mono bg-zinc-900 rounded-sm py-1 px-2 break-all`}>{node}</code>
                     </div>
                     <CopyOnClick text={uuid}>
-                        <div className={`flex items-center justify-between mt-2 text-sm`}>
+                        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mt-2 text-sm`}>
                             <p>Server ID</p>
-                            <code className={`font-mono bg-zinc-900 rounded-sm py-1 px-2`}>{uuid}</code>
+                            <code className={`font-mono bg-zinc-900 rounded-sm py-1 px-2 break-all`}>{uuid}</code>
                         </div>
                     </CopyOnClick>
                 </TitledGreyBox>
                 <Can action={'file.sftp'}>
                     <TitledGreyBox title={'SFTP Details'} className={`mb-6 md:mb-10`}>
-                        <div className={`flex items-center justify-between text-sm`}>
+                        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm`}>
                             <Label>Server Address</Label>
                             <CopyOnClick text={`sftp://${ip(sftp.ip)}:${sftp.port}`}>
                                 <code
-                                    className={`font-mono bg-zinc-900 rounded-sm py-1 px-2`}
+                                    className={`font-mono bg-zinc-900 rounded-sm py-1 px-2 break-all`}
                                 >{`sftp://${ip(sftp.ip)}:${sftp.port}`}</code>
                             </CopyOnClick>
                         </div>
-                        <div className={`mt-2 flex items-center justify-between text-sm`}>
+                        <div className={`mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm`}>
                             <Label>Username</Label>
                             <CopyOnClick text={`${username}.${id}`}>
                                 <code
-                                    className={`font-mono bg-zinc-900 rounded-sm py-1 px-2`}
+                                    className={`font-mono bg-zinc-900 rounded-sm py-1 px-2 break-all`}
                                 >{`${username}.${id}`}</code>
                             </CopyOnClick>
                         </div>
-                        <div className={`mt-6 flex items-center`}>
+                        <div className={`mt-6 flex flex-col gap-4 sm:flex-row sm:items-center`}>
                             <div className={`flex-1`}>
                                 <div className={`border-l-4 border-brand p-3`}>
                                     <p className={`text-xs text-zinc-200`}>
@@ -88,8 +90,11 @@ const SettingsContainer = () => {
                                     </p>
                                 </div>
                             </div>
-                            <div className={`ml-4`}>
-                                <a href={`sftp://${username}.${id}@${ip(sftp.ip)}:${sftp.port}`}>
+                            <div className={`sm:ml-4 self-end sm:self-auto`}>
+                                <a
+                                    className='inline-block'
+                                    href={`sftp://${username}.${id}@${ip(sftp.ip)}:${sftp.port}`}
+                                >
                                     <Button variant='secondary'>Launch SFTP</Button>
                                 </a>
                             </div>

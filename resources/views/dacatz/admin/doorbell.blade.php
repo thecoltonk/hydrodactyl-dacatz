@@ -15,6 +15,7 @@
 @endsection
 
 @section('content')
+  @include('dacatz::admin.partials.mobile')
   <div class="row">
     <div class="col-xs-12">
       @if(!$sleepEnabled)
@@ -98,7 +99,7 @@
           @endforeach
         </div>
         <div class="box-body table-responsive no-padding">
-          <table class="table table-hover">
+          <table class="table table-hover dz-wrap">
             <thead><tr><th>Node</th><th>Doorbell</th><th>Last seen</th><th>Ports held</th><th>Version</th><th></th></tr></thead>
             <tbody>
               @foreach($nodes as $node)
@@ -145,7 +146,7 @@
         <div class="box box-warning">
           <div class="box-header with-border"><h3 class="box-title">Paused servers</h3></div>
           <div class="box-body table-responsive no-padding">
-            <table class="table table-hover">
+            <table class="table table-hover dz-wrap">
               <thead><tr><th>Server</th><th>Paused until</th><th></th></tr></thead>
               <tbody>
                 @foreach($paused as $row)

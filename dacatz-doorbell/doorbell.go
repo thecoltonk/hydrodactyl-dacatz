@@ -13,7 +13,8 @@ import (
 
 const (
 	// How long a released port stays unbound even if the panel still lists the
-	// server (the server is starting, or the panel hasn't caught up yet).
+	// server (the server is starting, or the panel hasn't caught up yet). A new
+	// sleep (a different slept_at from the panel) ends the hold early.
 	releaseHold = 3 * time.Minute
 
 	readTimeout  = 5 * time.Second
@@ -30,6 +31,9 @@ type SleepingServer struct {
 	IP   string `json:"ip"`
 	Port int    `json:"port"`
 	MOTD string `json:"motd"`
+	// SleptAt identifies this sleep (the panel's slept_at, unix seconds). Only
+	// compared for equality: a new value means the server fell asleep again.
+	SleptAt int64 `json:"slept_at,omitempty"`
 }
 
 func (s SleepingServer) addr() string {
@@ -59,8 +63,14 @@ type Doorbell struct {
 
 	mu       sync.Mutex
 	entries  map[string]*entry
-	held     map[string]time.Time // uuid -> released until
-	failures map[string]string    // uuid -> last bind error (logged once)
+	held     map[string]hold   // uuid -> released until (and which sleep it was)
+	seen     map[string]int64  // uuid -> SleptAt from the last panel list
+	failures map[string]string // uuid -> last bind error (logged once)
+}
+
+type hold struct {
+	until   time.Time
+	sleptAt int64
 }
 
 func NewDoorbell(waker Waker, log *slog.Logger) *Doorbell {
@@ -70,7 +80,8 @@ func NewDoorbell(waker Waker, log *slog.Logger) *Doorbell {
 		listen:   net.Listen,
 		now:      time.Now,
 		entries:  map[string]*entry{},
-		held:     map[string]time.Time{},
+		held:     map[string]hold{},
+		seen:     map[string]int64{},
 		failures: map[string]string{},
 	}
 }
@@ -96,10 +107,16 @@ func (d *Doorbell) Sync(servers []SleepingServer) {
 		e.server.MOTD = s.MOTD
 	}
 	now := d.now()
-	for uuid, until := range d.held {
-		if now.After(until) {
+	for uuid, h := range d.held {
+		s, listed := want[uuid]
+		// Expired, or the panel says it fell asleep again since the release.
+		if now.After(h.until) || (listed && s.SleptAt != 0 && s.SleptAt != h.sleptAt) {
 			delete(d.held, uuid)
 		}
+	}
+	d.seen = map[string]int64{}
+	for uuid, s := range want {
+		d.seen[uuid] = s.SleptAt
 	}
 	for uuid, s := range want {
 		if _, ok := d.entries[uuid]; ok {
@@ -122,7 +139,7 @@ func (d *Doorbell) Sync(servers []SleepingServer) {
 func (d *Doorbell) Release(uuid string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.held[uuid] = d.now().Add(releaseHold)
+	d.held[uuid] = hold{until: d.now().Add(releaseHold), sleptAt: d.seen[uuid]}
 	return d.closeLocked(uuid)
 }
 

@@ -293,6 +293,28 @@ func TestReleaseAPI(t *testing.T) {
 	}
 }
 
+func TestNewSleepEndsTheHoldEarly(t *testing.T) {
+	w := &fakeWaker{}
+	srv := SleepingServer{UUID: "aaaa-bbbb", IP: "127.0.0.1", Port: freePort(t), MOTD: "zzz", SleptAt: 1000}
+	w.addr = srv.addr()
+	bell := NewDoorbell(w, quietLog())
+	t.Cleanup(bell.Close)
+	bell.Sync([]SleepingServer{srv})
+	bell.Release(srv.UUID)
+
+	// Same sleep still listed (a panel Start, before the panel clears the flag): keep the port free.
+	bell.Sync([]SleepingServer{srv})
+	if bell.Held() != 0 {
+		t.Fatal("rebound the same sleep during the hold")
+	}
+	// It woke and fell asleep again within the hold: take the port back.
+	srv.SleptAt = 1090
+	bell.Sync([]SleepingServer{srv})
+	if bell.Held() != 1 {
+		t.Fatal("not rebound after a new sleep")
+	}
+}
+
 func TestReleaseHoldExpires(t *testing.T) {
 	w := &fakeWaker{}
 	bell, srv := startBell(t, w)

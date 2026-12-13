@@ -54,7 +54,7 @@ const BottomNav = memo(({ items }: BottomNavProps) => {
                             />
                             <span
                                 className={cn(
-                                    'max-w-full truncate text-[10px] leading-none transition-colors',
+                                    'max-w-full truncate text-xs leading-none transition-colors',
                                     active ? 'font-semibold text-brand' : 'text-white/55 group-hover:text-white',
                                 )}
                             >

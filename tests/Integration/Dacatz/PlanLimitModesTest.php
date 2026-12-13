@@ -108,6 +108,35 @@ class PlanLimitModesTest extends DacatzTestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * Found by tests/e2e: right after a server stopped, the short-lived state
+     * cache still said "stopping" and the next start was refused. Start checks
+     * now read fresh states from the node.
+     */
+    public function testStartChecksReadFreshStatesFromTheNode(): void
+    {
+        [, , $servers] = $this->concurrentUser(3);
+        // The real state reader, with a stale cache entry and a daemon that says otherwise.
+        $this->app->forgetInstance(\Pterodactyl\Dacatz\Daemon\ServerStates::class);
+        $this->app->forgetInstance(\Pterodactyl\Dacatz\Plans\PlanLimiter::class);
+        $this->app->forgetInstance(StartGuard::class);
+        $this->app->offsetUnset(\Pterodactyl\Dacatz\Daemon\ServerStates::class);
+        $this->app->singleton(\Pterodactyl\Dacatz\Daemon\ServerStates::class);
+        $entry = fn (Server $server, string $state) => ['configuration' => ['uuid' => $server->uuid], 'state' => $state, 'utilization' => []];
+        \Illuminate\Support\Facades\Cache::put('dacatz:node-states:' . $servers[0]->node_id, [
+            $servers[0]->uuid => ['state' => 'stopping'] + array_fill_keys(['memory_bytes', 'memory_limit_bytes', 'disk_bytes', 'uptime'], 0) + ['cpu_absolute' => 0.0],
+            $servers[1]->uuid => ['state' => 'running'] + array_fill_keys(['memory_bytes', 'memory_limit_bytes', 'disk_bytes', 'uptime'], 0) + ['cpu_absolute' => 0.0],
+        ], 10);
+        $daemon = \Mockery::mock(\Pterodactyl\Dacatz\Daemon\DaemonStatsRepository::class);
+        $daemon->shouldReceive('setNode')->andReturnSelf();
+        $daemon->shouldReceive('servers')->andReturn([$entry($servers[0], 'offline'), $entry($servers[1], 'running')]);
+        $this->app->instance(\Pterodactyl\Dacatz\Daemon\DaemonStatsRepository::class, $daemon);
+
+        // 4 GB running (not 8): the third server fits.
+        $this->app->make(StartGuard::class)->beforeSignal($servers[2]->refresh(), 'start');
+        $this->addToAssertionCount(1);
+    }
+
     public function testAllocatedStartRefusedWhenServersExceedPlan(): void
     {
         /** @var User $user */

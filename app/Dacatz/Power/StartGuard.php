@@ -48,6 +48,9 @@ class StartGuard
         if ($signal !== 'start' && $signal !== 'restart') {
             return;
         }
+        // Decide on fresh states: a server that stopped seconds ago may still be
+        // "stopping" in the short-lived cache and would count as running.
+        $this->states->fresh();
         // A restart of a running server doesn't add anything.
         if ($this->states->isActive($server)) {
             return;

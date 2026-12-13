@@ -138,14 +138,20 @@ class PlanService
     /**
      * Eggs a user can pick from, grouped by nest.
      */
-    public function eggs(): array
+    public function eggs(?User $user = null): array
     {
-        return Egg::query()->with('nest:id,name')->orderBy('nest_id')->orderBy('name')->get()
+        // Da Catz: Minecraft eggs get a version picker when it's on for this user.
+        $picker = $user !== null && app(\Pterodactyl\Dacatz\Extensions\ExtensionManager::class)
+            ->allows(\Pterodactyl\Dacatz\Extensions\Feature::MINECRAFT_VERSIONS, $user, $user);
+        $target = app(\Pterodactyl\Dacatz\Minecraft\ServerTarget::class);
+
+        return Egg::query()->with(['nest:id,name', 'variables'])->orderBy('nest_id')->orderBy('name')->get()
             ->map(fn (Egg $egg) => [
                 'id' => $egg->id,
                 'name' => $egg->name,
                 'description' => mb_substr((string) $egg->description, 0, 300),
                 'nest' => $egg->nest?->name ?? 'Other',
+                'minecraft' => $picker ? $target->pickerForEgg($egg) : null,
             ])->values()->all();
     }
 
@@ -157,7 +163,7 @@ class PlanService
      * @param array{egg_id: int, docker_image: string, environment: array<string, string>}|null $template
      *        Use this egg/image/environment instead of the egg's defaults (modpacks).
      */
-    public function create(User $user, string $name, int $eggId, int $memory, int $cpu, int $disk, ?array $template = null): Server
+    public function create(User $user, string $name, int $eggId, int $memory, int $cpu, int $disk, ?array $template = null, array $environment = []): Server
     {
         if ($template !== null) {
             $eggId = (int) $template['egg_id'];
@@ -167,7 +173,7 @@ class PlanService
             throw new HttpException(403, 'Your account does not have a server plan.');
         }
 
-        return self::locked(function () use ($plan, $user, $name, $eggId, $memory, $cpu, $disk, $template) {
+        return self::locked(function () use ($plan, $user, $name, $eggId, $memory, $cpu, $disk, $template, $environment) {
             // Da Catz: allocated or concurrent plan limits.
             app(\Pterodactyl\Dacatz\Plans\PlanLimiter::class)->assertCreate($plan, $user, $memory, $cpu, $disk);
 
@@ -184,6 +190,7 @@ class PlanService
             }
             $allocation = $this->allocation($memory, $disk, $cpu, $user);
 
+            $overrides = $environment;
             $environment = [];
             foreach ($egg->variables as $variable) {
                 $environment[$variable->env_variable] = (string) ($variable->default_value ?? '');
@@ -191,6 +198,8 @@ class PlanService
             if ($template !== null) {
                 $environment = array_replace($environment, array_map('strval', $template['environment']));
             }
+            // Only variables the egg has (e.g. the picked Minecraft version).
+            $environment = array_replace($environment, array_intersect_key(array_map('strval', $overrides), $environment));
 
             return $this->creation->handle([
                 'name' => $name,

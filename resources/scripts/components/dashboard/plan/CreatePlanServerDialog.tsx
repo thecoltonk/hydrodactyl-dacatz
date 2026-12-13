@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 
 import BoxNotice from '@/components/dacatz/BoxNotice';
+import MinecraftVersionSelect from '@/components/dacatz/MinecraftVersionSelect';
 import { useAccountExtension } from '@/lib/dacatz/extensions';
 
 import {
@@ -17,6 +18,7 @@ import {
     searchPlanModpacks,
     type UserPlanInfo,
 } from '@/api/account/plan';
+import { getPlanMinecraftVersions } from '@/api/dacatz/minecraft';
 import { httpErrorToHuman } from '@/api/http';
 import type { ModpackHit, ModpackSource, ModpackVersion } from '@/api/server/modpacks';
 import { Dialog } from '@/components/elements/dialog';
@@ -70,6 +72,7 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
     const [ram, setRam] = useState(Math.min(4, maxRam));
     const [cpu, setCpu] = useState(Math.min(2, maxCpu));
     const [disk, setDisk] = useState(Math.min(20, maxDisk));
+    const [minecraft, setMinecraft] = useState('latest');
     const [saving, setSaving] = useState(false);
 
     // Modpack picker
@@ -130,6 +133,9 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
         return [...map.entries()];
     }, [info.eggs, search]);
 
+    // Minecraft eggs get a version picker (when the extension is on).
+    const pickedEgg = mode === 'game' ? info.eggs.find((egg) => egg.id === eggId) : undefined;
+
     const tooSmall = maxRam < 0.5 || maxCpu < 0.5 || maxDisk < 1;
     const picked = mode === 'game' ? eggId !== null : pack !== null && versionId !== '';
     const valid = name.trim().length > 0 && picked && !tooSmall && !atCap;
@@ -141,7 +147,10 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
             const server = await createPlanServer({
                 name: name.trim(),
                 ...(mode === 'game'
-                    ? { egg_id: eggId ?? undefined }
+                    ? {
+                          egg_id: eggId ?? undefined,
+                          ...(pickedEgg?.minecraft ? { minecraft_version: minecraft } : {}),
+                      }
                     : { modpack: { source, project_id: pack!.id, version_id: versionId } }),
                 memory: Math.round(ram * 1024),
                 cpu: Math.round(cpu * 100),
@@ -231,7 +240,7 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
                             ) : (
                                 groups.map(([nest, eggs]) => (
                                     <div key={nest} className='mb-1'>
-                                        <p className='px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-cream-400/40'>
+                                        <p className='px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-cream-400/50'>
                                             {nest}
                                         </p>
                                         {eggs.map((egg) => (
@@ -240,7 +249,10 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
                                                 type='button'
                                                 aria-pressed={eggId === egg.id}
                                                 title={egg.description || egg.name}
-                                                onClick={() => setEggId(egg.id)}
+                                                onClick={() => {
+                                                    setEggId(egg.id);
+                                                    setMinecraft('latest');
+                                                }}
                                                 className={cn(
                                                     'block w-full rounded-lg px-3 py-2 text-left text-sm transition',
                                                     eggId === egg.id
@@ -255,6 +267,21 @@ export default function CreatePlanServerDialog({ info, onClose }: { info: UserPl
                                 ))
                             )}
                         </div>
+                        {pickedEgg?.minecraft && (
+                            <div className='flex flex-col gap-1.5'>
+                                <label htmlFor='dz-create-minecraft' className='text-cream-400/70'>
+                                    Minecraft version
+                                </label>
+                                <MinecraftVersionSelect
+                                    id='dz-create-minecraft'
+                                    load={(snapshots) => getPlanMinecraftVersions(pickedEgg.id, snapshots)}
+                                    reloadKey={pickedEgg.id}
+                                    value={minecraft}
+                                    onChange={setMinecraft}
+                                    selectClassName={inputClass}
+                                />
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div className='flex flex-col gap-2 text-sm'>

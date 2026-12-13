@@ -133,7 +133,7 @@ function LoginContainer() {
                         </Button>
                         <Link
                             to='/auth/password'
-                            className='text-center text-xs text-secondary hover:underline sm:text-right'
+                            className='inline-block py-2 text-center text-xs text-secondary hover:underline sm:text-right'
                         >
                             Forgot your password?
                         </Link>

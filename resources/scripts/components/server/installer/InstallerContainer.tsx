@@ -2,6 +2,7 @@ import { ChevronDown, Funnel, Magnifier, Pencil, Plus, ThunderboltFill, TrashBin
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useServerMinecraft } from '@/api/dacatz/minecraft';
 import { httpErrorToHuman } from '@/api/http';
 import deleteFiles from '@/api/server/files/deleteFiles';
 import type {
@@ -171,6 +172,7 @@ interface PickerCtx {
 
 const InstallerContainer = () => {
     const uuid = ServerContext.useStoreState((state) => state.server.data?.uuid);
+    const { data: minecraftInfo } = useServerMinecraft(uuid);
     const eggFeatures = ServerContext.useStoreState((state) => state.server.data?.eggFeatures ?? []);
     const variables = ServerContext.useStoreState((state) => state.server.data?.variables ?? []);
 
@@ -329,6 +331,16 @@ const InstallerContainer = () => {
 
     const findEggVersion = useCallback(
         (versions: GameVersions): { version: string | null; type: string } | null => {
+            // The version the panel detects the server really runs (log, loader files),
+            // rather than resolving the egg's "latest" against today's newest release.
+            const detected = minecraftInfo?.version;
+            if (detected) {
+                for (const [type, list] of Object.entries(versions)) {
+                    if (list.includes(detected)) {
+                        return { version: detected, type };
+                    }
+                }
+            }
             // Collect candidate env var names from egg features' loaders + common patterns
             const candidates = new Set(
                 loadersFor(eggFeatures, tab, knownLoaders).map((l) => `${l.toUpperCase()}_VERSION`),
@@ -356,7 +368,7 @@ const InstallerContainer = () => {
             }
             return null;
         },
-        [variables, eggFeatures, tab, knownLoaders],
+        [variables, eggFeatures, tab, knownLoaders, minecraftInfo?.version],
     );
 
     // Fetch Modrinth game versions grouped by release type on mount.

@@ -67,6 +67,9 @@ class ServerInstallController extends Controller
 
         $this->repository->update($server->id, ['status' => $status, 'installed_at' => CarbonImmutable::now()], true, true);
 
+        // Da Catz: forget the detected Minecraft version; pin "latest" to the real one.
+        \Pterodactyl\Dacatz\Hooks::installFinished($server, $request->boolean('successful'));
+
         try {
             DiscordNotifier::installFinished($server, $request->boolean('successful'), !is_null($server->installed_at));
         } catch (\Throwable $exception) {

@@ -16,11 +16,16 @@ Java Edition only. Bedrock/Geyser (UDP) is not handled.
 - Every `poll_seconds` (default 12) it calls
   `GET /api/remote/dacatz/doorbell/servers` with the node's doorbell token and
   binds whatever sleeping servers come back.
+  Each entry carries `slept_at`: when it changes, the server fell asleep
+  again, which ends a release hold early (see below).
 - On a join it calls `POST /api/remote/dacatz/doorbell/wake {uuid, player}`.
 - The panel calls the daemon's local API, `POST /release {uuid}`, before *any*
   start of a server the doorbell may hold. The listener is closed before the
   call returns, so the game server can bind the port. The release key comes
   from the panel on every poll.
+- After a release (a wake or a panel Start) the port stays unbound for up to
+  3 minutes even if the panel still lists the server, so a booting server can
+  bind it; a new `slept_at` for that server ends the hold.
 
 ## Config (`/etc/dacatz-doorbell/config.json`)
 

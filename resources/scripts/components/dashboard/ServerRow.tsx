@@ -223,7 +223,7 @@ const ServerRow = ({ server, className, hideGroup }: { server: Server; className
                         onClick={() => setEditing(true)}
                         aria-label={`Edit ${server.name} resources`}
                         title='Edit CPU, RAM and storage'
-                        className='absolute top-2 right-2 z-30 rounded-lg border border-[#ffffff11] bg-mocha-500/90 p-1.5 text-cream-400/60 transition hover:bg-mocha-400 hover:text-cream-400'
+                        className='absolute top-2 right-2 z-30 inline-flex size-8 items-center justify-center rounded-lg border border-[#ffffff11] bg-mocha-500/90 text-cream-400/60 transition hover:bg-mocha-400 hover:text-cream-400'
                     >
                         <Pencil width={14} height={14} fill='currentColor' />
                     </button>

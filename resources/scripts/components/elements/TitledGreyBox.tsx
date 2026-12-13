@@ -12,7 +12,7 @@ interface Props {
 const TitledGreyBox = ({ title, children, className }: Props) => (
     <div
         className={cn(
-            'relative rounded-xl overflow-hidden shadow-md border-[1px] border-[#ffffff07] bg-[#ffffff08] p-8',
+            'relative rounded-xl overflow-hidden shadow-md border-[1px] border-[#ffffff07] bg-[#ffffff08] p-5 sm:p-8',
             className,
         )}
     >
@@ -25,7 +25,7 @@ const TitledGreyBox = ({ title, children, className }: Props) => (
                 )}
             </div>
         )}
-        <div className='w-full h-full'>{children}</div>
+        <div className='w-full'>{children}</div>
     </div>
 );
 

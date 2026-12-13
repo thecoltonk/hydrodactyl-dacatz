@@ -42,7 +42,7 @@ class CordInstaller
             throw new CordException('Cord needs a Fabric, Quilt, Forge or NeoForge server.');
         }
         if ($target['minecraft'] === null) {
-            throw new CordException('Could not tell which Minecraft version this server runs.');
+            throw new CordException('Could not tell which Minecraft version this server runs. Start it once so the panel can read the version from its log, or set the version in Settings.');
         }
 
         return ['loader' => $target['loader'], 'minecraft' => $target['minecraft']];
@@ -83,7 +83,7 @@ class CordInstaller
             }
         }
         if ($best === null) {
-            throw new CordException(sprintf('Simple Discord Link has no build for %s on Minecraft %s yet.', ucfirst($loader), $minecraft));
+            throw new CordException(sprintf('No Simple Discord Link build for %s %s yet.', ucfirst($loader), $minecraft));
         }
 
         return $best;

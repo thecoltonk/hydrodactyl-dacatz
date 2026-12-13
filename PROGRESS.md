@@ -541,3 +541,142 @@ flashed), and every check also requires Auto-sleep for the server's owner.
 - Binaries aren't built or shipped by the panel's build. Run `make build` in
   `dacatz-doorbell/` (it needs Go 1.22+) or drop release builds into
   `storage/app/dacatz/doorbell/`.
+
+# Round 3 (TESTING.md + HANDOFF-3.md)
+
+Work on `dacatz`. Order: build the harness, run it against round 2 and fix what
+failed, do HANDOFF-3, then rerun everything (results in **Test run** at the end).
+
+## Test harness: `tests/e2e/`
+
+Never points at the real panel: everything runs in a throwaway docker stack on
+the test machine. See `tests/e2e/README.md`.
+
+- `run.sh up|ui|game|report|down|all`.
+- **Stack** (`compose.yaml`, `panel.Dockerfile`, `env.template`): the panel built
+  from this checkout, MariaDB 10.5, Redis, a queue worker and the scheduler. Wings
+  is the official v1.13.6 release binary, configured by `stack/wings-config.py`;
+  the doorbell is built from `dacatz-doorbell/`.
+- **Seed** (`stack/seed.php`): an admin, a player on an *allocated* plan and a
+  player on a *concurrent* plan (2.5 GB); one location/node; Fabric and Paper
+  eggs; three servers (Fabric 1.21.11, Paper 1.21.11, a spare Paper server for the
+  concurrent limit); API keys; every Dacatz extension on. `stack/stage-servers.sh`
+  installs the same builds production runs (Fabric loader 0.20.1 / MC 1.21.11,
+  Paper 1.21.11) and caches the jars.
+- **UI** (`ui/run.js`, `ui/pages.js`, `ui/checks.js`): Playwright over seven
+  devices (iPhone SE, iPhone 15 Pro, Pixel 7, iPad Mini, laptop 1366×768, desktop
+  1920×1080, ultrawide 2560×1080) and eleven pages (login, dashboard, server create
+  with the version picker, console, server Settings, admin Extensions, Box guard,
+  Cord, Auto-optimize, Auto-sleep, Wake on join). Every run takes a full-page
+  screenshot (`tests/e2e/screenshots/<device>/<page>.png`, gitignored) and checks:
+  horizontal overflow, clipped content, text under 12 px on phones/tablets, tap
+  targets under 32 px on touch devices, and console errors / failed requests.
+  The admin pages also click every checkbox: the tick must visibly change (a pixel
+  diff of the box) and the value must survive Save + reload.
+- **Game** (`game/run.js`, `stack/probe.php`): mineflayer and minecraft-protocol
+  against the real servers through Wings, plus a small probe that reads and sets
+  Dacatz state inside the panel container. The checks are listed in **Test run**.
+- `report.js` writes `.runtime/results/report.md` from the UI and game JSON.
+
+## Round-2 bugs the harness found (fixed)
+
+1. **Auto-optimize missed fast crashes.** The boot clock only started on a
+   scheduler tick, so a server that crashed between two ticks was never rolled
+   back. `AutoOptimizer::signalSent()` now starts the clock on the start signal
+   itself (and compares the signal case-insensitively).
+2. **Starts refused right after a stop.** Node states are cached for 10 s, so a
+   plan check right after a stop still counted the stopped server.
+   `StartGuard::beforeSignal` now asks `ServerStates` for fresh states (for every
+   node, since a user's servers can be on several) before start/restart checks.
+3. **The doorbell didn't come back after a quick re-sleep.** The 3-minute hold
+   after a release also blocked a server that went back to sleep within those
+   3 minutes. The panel now sends `slept_at` with each server and the daemon drops
+   the hold when it sees a newer sleep (`TestNewSleepEndsTheHoldEarly`).
+4. **Wake-on-join shown when the server won't sleep.** The Auto-sleep card now
+   shows the minutes and the wake checkbox only when the server will actually sleep.
+5. **Settings cards still clipped on phones.** `TitledGreyBox` gave its body
+   `h-full`, which subtracted the title height; now `w-full` only.
+6. **Version detection used the upstream "latest" (26.4)** instead of what the
+   server runs (1.21.11), so Cord and auto-optimize picked the wrong builds. Fixed
+   by HANDOFF-3 A below.
+7. Mobile fixes from the screenshots: padding on page blocks and cards, Dialog
+   scrolling and a bigger close button, bottom nav and plan dialog labels at 12 px,
+   bigger sidebar/row/login/notice/tab tap targets, range and number inputs at
+   32 px, the console input bar, and a shared admin stylesheet
+   (`resources/views/dacatz/admin/partials/mobile.blade.php`) that makes AdminLTE
+   tables scroll, raises small inputs and checkbox rows to 32 px+ on touch screens
+   and keeps `code` at 12 px+. The per-node checkbox on Box guard uses the themed
+   pattern too.
+
+## HANDOFF-3 A: real version detection — done
+
+- `app/Dacatz/Minecraft/VersionDetector.php` is the one detector. In order:
+  1. `logs/latest.log`, first 200 lines, "Starting minecraft server version X";
+  2. loader files: Paper/Purpur `version_history.json` "(MC: X)" and
+     `cache/mojang_X.jar`; Forge/NeoForge `libraries/net/minecraft/server/X`;
+     Fabric/Quilt `.fabric/server/` or `.quilt/server/`, `versions/X`, and
+     `version.json` inside the jar named by `fabric-server-launcher.properties`
+     (read with ZipArchive, jars up to 96 MB);
+  3. the egg variable (`MINECRAFT_VERSION`, `MC_VERSION`, `VANILLA_VERSION`,
+     `VERSION`) if it holds a real version;
+  4. otherwise the loader's current latest, marked **guessed**.
+
+  Files older than the last install (minus 15 minutes) are ignored, so a reinstall
+  to another version doesn't read the old log. Results carry `source` and
+  `detail` (which file).
+- **Cache:** per server, keyed on a generation counter plus the variable value and
+  loader; 6 h for confident results, 5 min for guesses. `forget()` bumps the
+  generation; it's called when an install finishes, after a modpack install and
+  when the version is changed in Settings. Changing the variable by hand changes
+  the key, so that invalidates too.
+- **Used everywhere:** `ServerTarget::minecraft()` now goes through the detector,
+  so Cord, auto-optimize and the installer quick-install buttons (which now prefer
+  the detected version when picking a build) all agree.
+- **Pin on install:** `Hooks::installFinished` (called from Wings' install-status
+  callback) dispatches `PinMinecraftVersionJob` after a successful install. If the
+  variable is `latest`, it's replaced with the loader's current latest release, the
+  same thing the install script just fetched. It deliberately doesn't read files:
+  right after a reinstall the old log is still there. Logged as
+  `server:minecraft.pinned`.
+- **Messages:** Cord says "No Simple Discord Link build for Fabric 1.21.11 yet."
+  and, when the version can't be told, to start the server once or set the version
+  in Settings. Auto-optimize gives the same advice, and its skip reasons name the
+  version ("no build for Fabric 1.21.11").
+- The Settings card shows "Runs Minecraft X" with where it was read from, and an
+  amber "Version guessed" warning when it fell back to latest.
+
+## HANDOFF-3 B: version picker — done
+
+Feature flag `minecraft_versions` ("Minecraft version picker", per plan). Migration
+`2026_12_13_000007` adds it **on, for everyone**, so existing installs get it.
+
+- `app/Dacatz/Minecraft/MinecraftVersions.php`: version lists per loader. Paper
+  (and Spigot/Bukkit eggs) from the PaperMC fill API, Purpur from its API, Fabric
+  and Quilt from their meta (stable → release), Forge and NeoForge from their
+  maven metadata (NeoForge's `21.x` and year-based `26.x` numbering both mapped),
+  anything else from Modrinth `/tag/game_version`. Releases only unless snapshots
+  are asked for. Cached an hour per source; failures aren't cached.
+- **Create:** after picking an egg in the self-service dialog, a "Minecraft
+  version" select appears (eggs with a loader or the eula feature and an editable
+  version variable). "Latest (X right now)" is the default and is pinned when the
+  install finishes; a "Show snapshots and pre-releases" toggle loads the full list.
+  The panel checks the version against the list (422 "Minecraft X is not available
+  for Fabric.") and only writes variables the egg has.
+- **Settings:** a "Minecraft version" card with the same select. Saving sets the
+  variable (needs `startup.update`); "Reinstall now to switch to it" (needs
+  `settings.reinstall`) reinstalls straight away, with a warning that worlds from a
+  newer version may not load. A downgrade asks for confirmation in the browser, and
+  the API refuses it with 409 unless `confirm_downgrade` is sent. Locked variables
+  show the version read-only.
+- API: `GET /api/client/plan/minecraft-versions?egg=&snapshots=`,
+  `GET|PUT /api/client/servers/{id}/dacatz/minecraft`,
+  `GET /api/client/servers/{id}/dacatz/minecraft/versions`.
+- Tests: `tests/Integration/Dacatz/MinecraftVersionTest.php` (11 tests): log beats
+  latest; loader files; `version.json` in the jar; variable vs guessed through the
+  client API; caching until forgotten; pin on install (stale log ignored, real
+  versions, failed installs and the flag off left alone); the Cord message; list
+  filtering, caching and the Forge/NeoForge mapping; the picker with the downgrade
+  409, confirm and reinstall; the flag, permission and locked variable; self-service
+  create with a version. Also `OptimizeTest::testCrashBetweenTwoTicksIsStillCaught`
+  and `PlanLimitModesTest::testStartChecksReadFreshStatesFromTheNode` for the
+  round-2 fixes.

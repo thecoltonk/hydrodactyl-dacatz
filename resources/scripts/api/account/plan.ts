@@ -18,6 +18,8 @@ export interface PlanEgg {
     name: string;
     description: string;
     nest: string;
+    /** Minecraft eggs, when the version picker is on: which loader's versions to offer. */
+    minecraft?: { loader: string | null; variable: string } | null;
 }
 
 export type PlanLimitMode = 'allocated' | 'concurrent';
@@ -52,6 +54,8 @@ export const usePlan = () => {
 export const createPlanServer = async (body: {
     name: string;
     egg_id?: number;
+    /** A version id or "latest" (Minecraft eggs with the version picker). */
+    minecraft_version?: string;
     memory: number;
     cpu: number;
     disk: number;

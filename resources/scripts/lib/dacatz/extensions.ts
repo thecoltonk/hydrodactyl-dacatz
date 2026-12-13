@@ -11,7 +11,8 @@ export type ExtensionKey =
     | 'box_guard'
     | 'auto_optimize'
     | 'auto_sleep'
-    | 'doorbell';
+    | 'doorbell'
+    | 'minecraft_versions';
 
 /** Whether the signed-in user's account has this addition. */
 export const useAccountExtension = (key: ExtensionKey): boolean =>

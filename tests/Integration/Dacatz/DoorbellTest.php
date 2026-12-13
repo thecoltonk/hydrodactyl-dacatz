@@ -143,6 +143,7 @@ class DoorbellTest extends DacatzTestCase
             'ip' => (string) $asleep->allocation->ip,
             'port' => (int) $asleep->allocation->port,
             'motd' => DoorbellSettings::DEFAULT_MOTD,
+            'slept_at' => (int) SleepServer::query()->where('server_id', $asleep->id)->firstOrFail()->slept_at?->getTimestamp(),
         ]], $response->json('servers'));
         $this->assertNotEmpty($response->json('release_key'));
 

@@ -14,6 +14,7 @@
 @endsection
 
 @section('content')
+  @include('dacatz::admin.partials.mobile')
   <div class="row">
     <div class="col-xs-12">
       <p><a href="{{ route('admin.dacatz.doorbell') }}" class="btn btn-sm btn-default"><i class="fa fa-bell"></i> Wake on join (doorbell)</a></p>
@@ -65,7 +66,7 @@
           <div class="box">
             <div class="box-header with-border"><h3 class="box-title">Plans with auto-sleep</h3></div>
             <div class="box-body table-responsive no-padding">
-              <table class="table table-hover">
+              <table class="table table-hover dz-wrap">
                 <thead><tr><th>User</th><th>After</th></tr></thead>
                 <tbody>
                   @forelse($plans as $plan)
@@ -85,7 +86,7 @@
           <div class="box">
             <div class="box-header with-border"><h3 class="box-title">Servers</h3></div>
             <div class="box-body table-responsive no-padding">
-              <table class="table table-hover">
+              <table class="table table-hover dz-wrap">
                 <thead><tr><th>Server</th><th>Choice</th><th>State</th></tr></thead>
                 <tbody>
                   @forelse($rows as $row)

@@ -24,6 +24,8 @@ class ServerStates
 
     private const JUST_STARTED_TTL = 45;
 
+    private bool $bypassCache = false;
+
     /** @var array<int, array<string, array<string, mixed>>|null> node id => uuid => entry (per request) */
     private array $memo = [];
 
@@ -38,7 +40,7 @@ class ServerStates
         }
 
         $key = 'dacatz:node-states:' . $node->id;
-        $states = $fresh ? null : Cache::get($key);
+        $states = $fresh || $this->bypassCache ? null : Cache::get($key);
         if (!is_array($states)) {
             try {
                 $states = [];
@@ -111,6 +113,20 @@ class ServerStates
     public function flush(): void
     {
         $this->memo = [];
+    }
+
+    /**
+     * For the rest of this request, ask the daemons instead of the shared
+     * cache (once per node). Start checks use this: a server that stopped a
+     * few seconds ago may still be "stopping" in the cache and would count
+     * as running (found by tests/e2e).
+     */
+    public function fresh(): void
+    {
+        if (!$this->bypassCache) {
+            $this->bypassCache = true;
+            $this->memo = [];
+        }
     }
 
     private static function justStartedKey(Server $server): string

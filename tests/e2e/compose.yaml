@@ -1,0 +1,59 @@
+# Local staging stack for the e2e harness (tests/e2e/run.sh). Never point this
+# at the real panel. Ports are on 127.0.0.1 only.
+name: dacatz-e2e
+
+x-panel: &panel
+  build:
+    context: .
+    dockerfile: panel.Dockerfile
+  image: dacatz-e2e-panel
+  volumes:
+    - ../..:/app
+    - ./.runtime/panel.env:/app/.env:ro
+  environment:
+    PHP_CLI_SERVER_WORKERS: "8"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    database:
+      condition: service_healthy
+    cache:
+      condition: service_started
+
+services:
+  database:
+    image: mariadb:10.5
+    environment:
+      MYSQL_ROOT_PASSWORD: e2e-root
+      MYSQL_DATABASE: panel
+      MYSQL_USER: panel
+      MYSQL_PASSWORD: e2e
+    ports:
+      - "127.0.0.1:33306:3306"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pe2e-root"]
+      interval: 2s
+      retries: 60
+
+  cache:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:36379:6379"
+
+  panel:
+    <<: *panel
+    command: php artisan serve --host 0.0.0.0 --port 8080
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    <<: *panel
+    command: php artisan queue:work --sleep=1 --tries=1 --queue=high,standard,low,default
+    restart: unless-stopped
+
+  scheduler:
+    <<: *panel
+    command: php artisan schedule:work
+    restart: unless-stopped

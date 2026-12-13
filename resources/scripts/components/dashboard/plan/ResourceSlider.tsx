@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useState } from 'react';
 
 /**
  * Slider + number box for RAM / CPU / storage. Both stay in sync, the slider
@@ -71,7 +71,7 @@ export default function ResourceSlider({
                             onChange(Number.isFinite(next) ? clamp(next) : value);
                             setText(String(Number.isFinite(next) ? clamp(next) : value));
                         }}
-                        className='w-20 rounded-lg border border-mocha-300/50 bg-mocha-400/50 px-2 py-1 text-right text-sm tabular-nums text-cream-400 focus:border-brand-400/60 focus:outline-none disabled:opacity-40'
+                        className='h-8 w-20 rounded-lg border border-mocha-300/50 bg-mocha-400/50 px-2 py-1 text-right text-sm tabular-nums text-cream-400 focus:border-brand-400/60 focus:outline-none disabled:opacity-40'
                     />
                     <span className='w-10 text-xs text-cream-400/50'>{unit}</span>
                 </div>
@@ -86,12 +86,15 @@ export default function ResourceSlider({
                 disabled={disabled}
                 onInput={(event) => onChange(clamp(Number((event.target as HTMLInputElement).value)))}
                 onChange={(event) => onChange(clamp(Number(event.target.value)))}
-                style={{
-                    background: `linear-gradient(to right, var(--color-brand-400) ${percent}%, rgb(255 255 255 / 0.12) ${percent}%)`,
-                }}
-                className='h-2 w-full cursor-pointer appearance-none rounded-full accent-brand-400 touch-none disabled:cursor-not-allowed disabled:opacity-40 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-cream-400 [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-cream-400 [&::-webkit-slider-thumb]:shadow'
+                style={
+                    {
+                        '--track': `linear-gradient(to right, var(--color-brand-400) ${percent}%, rgb(255 255 255 / 0.12) ${percent}%)`,
+                    } as CSSProperties
+                }
+                // The input is 32px tall so it's easy to grab on a phone; the visible track stays 8px.
+                className='h-8 w-full cursor-pointer appearance-none bg-transparent accent-brand-400 touch-none disabled:cursor-not-allowed disabled:opacity-40 [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-[image:var(--track)] [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-cream-400 [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[image:var(--track)] [&::-webkit-slider-thumb]:-mt-1.5 [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-cream-400 [&::-webkit-slider-thumb]:shadow'
             />
-            <div className='flex justify-between text-[11px] text-cream-400/40'>
+            <div className='flex justify-between text-xs text-cream-400/50'>
                 <span>
                     {min} {unit}
                 </span>

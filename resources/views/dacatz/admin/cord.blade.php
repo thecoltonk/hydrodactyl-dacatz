@@ -14,6 +14,7 @@
 @endsection
 
 @section('content')
+  @include('dacatz::admin.partials.mobile')
   <div class="row">
     <div class="col-xs-12">
       @unless($enabled)
@@ -118,7 +119,7 @@
       <div class="box">
         <div class="box-header with-border"><h3 class="box-title">Servers</h3></div>
         <div class="box-body table-responsive no-padding">
-          <table class="table table-hover">
+          <table class="table table-hover dz-wrap">
             <thead>
               <tr><th>Server</th><th>Owner</th><th>Status</th><th>Build</th><th>Channel</th></tr>
             </thead>

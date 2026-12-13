@@ -95,9 +95,15 @@ const Dialog = ({
                                     variants={variants}
                                     className={styles.panel}
                                 >
-                                    <div className={'flex p-6 pb-0 overflow-y-auto'}>
+                                    {/* The cap sits on the element that scrolls, so long content
+                                        scrolls inside the panel instead of spilling past it. */}
+                                    <div
+                                        className={
+                                            'flex p-5 sm:p-6 pb-0 sm:pb-0 overflow-y-auto max-h-[70vh] max-h-[70dvh]'
+                                        }
+                                    >
                                         {iconPosition === 'container' && icon}
-                                        <div className={'flex-1 max-h-[70vh] min-w-0'}>
+                                        <div className={'flex-1 min-w-0'}>
                                             <div className={'flex items-center'}>
                                                 {iconPosition !== 'container' && icon}
                                                 <div>
@@ -116,8 +122,13 @@ const Dialog = ({
                                     {footer}
                                     {/* Keep this below the other buttons so that it isn't the default focus if they're present. */}
                                     {!hideCloseIcon && (
-                                        <div className={'absolute right-0 top-0 m-4 p-2 opacity-45 hover:opacity-100'}>
-                                            <button type='button' onClick={onClose} className='cursor-pointer'>
+                                        <div className={'absolute right-0 top-0 m-3 opacity-45 hover:opacity-100'}>
+                                            <button
+                                                type='button'
+                                                onClick={onClose}
+                                                aria-label='Close'
+                                                className='inline-flex size-9 cursor-pointer items-center justify-center'
+                                            >
                                                 <Xmark width={22} height={22} fill='currentColor' />
                                             </button>
                                         </div>

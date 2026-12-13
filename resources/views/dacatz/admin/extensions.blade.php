@@ -13,6 +13,7 @@
 @endsection
 
 @section('content')
+  @include('dacatz::admin.partials.mobile')
   <div class="row">
     <div class="col-xs-12">
       <div class="alert alert-info">
@@ -26,7 +27,7 @@
       <form action="{{ route('admin.dacatz.extensions') }}" method="POST">
         <div class="box">
           <div class="box-body table-responsive no-padding">
-            <table class="table table-hover">
+            <table class="table table-hover dz-wrap">
               <thead>
                 <tr>
                   <th style="width: 90px;">On</th>

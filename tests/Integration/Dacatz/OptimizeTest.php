@@ -243,6 +243,21 @@ class OptimizeTest extends DacatzTestCase
         $this->assertSame(OptimizeServer::STATUS_ROLLED_BACK, $this->row($server)->status);
     }
 
+    /** Found by tests/e2e: a crash within seconds happened between two ticks and was never seen. */
+    public function testCrashBetweenTwoTicksIsStillCaught(): void
+    {
+        [, $server] = $this->optimizedFabricServer();
+        $this->files->files['logs/latest.log'] = "[main/ERROR]: Incompatible mods found!\n";
+
+        // The panel sent the start; by the next tick the server is already offline again.
+        $this->app->make(\Pterodactyl\Dacatz\Power\StartGuard::class)->afterSignal($server, 'start');
+        $this->assertNotNull($this->row($server)->boot_started_at);
+        $this->setState($server, 'offline');
+        $this->tick();
+
+        $this->assertSame(OptimizeServer::STATUS_ROLLED_BACK, $this->row($server)->status);
+    }
+
     public function testCrashReportCountsEvenWhenTheServerLoggedAStop(): void
     {
         [, $server] = $this->optimizedFabricServer();

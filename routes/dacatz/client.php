@@ -32,6 +32,13 @@ Route::group([
         Route::post('/dismiss', [Client\OptimizeController::class, 'dismiss']);
     });
 
+    // The Minecraft version the server really runs; the version picker.
+    Route::group(['prefix' => '/minecraft'], function () {
+        Route::get('/', [Client\MinecraftController::class, 'show'])->middleware('throttle:30,1,dacatz-minecraft');
+        Route::get('/versions', [Client\MinecraftController::class, 'versions'])->middleware(['extension:minecraft_versions', 'throttle:30,1,dacatz-minecraft']);
+        Route::put('/', [Client\MinecraftController::class, 'update'])->middleware(['extension:minecraft_versions', 'throttle:10,1,dacatz-minecraft-set']);
+    });
+
     // Auto-sleep: follow the plan / on / off and after how long.
     Route::group(['prefix' => '/sleep', 'middleware' => 'extension:auto_sleep'], function () {
         Route::get('/', [Client\SleepController::class, 'show']);

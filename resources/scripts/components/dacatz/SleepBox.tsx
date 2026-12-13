@@ -52,6 +52,10 @@ const SleepBox = () => {
         { value: 'off', label: 'Never sleep' },
     ];
 
+    // "Follow my plan" with a plan that has no auto-sleep means it never sleeps:
+    // then the minutes and wake-on-join settings would do nothing.
+    const willSleep = mode === 'on' || (mode === 'plan' && !!data.plan_minutes);
+
     return (
         <TitledGreyBox title={'Auto-sleep'}>
             <div className='flex flex-col gap-4 text-sm'>
@@ -76,7 +80,7 @@ const SleepBox = () => {
 
                 <div className='flex flex-col gap-2'>
                     {options.map((option) => (
-                        <label key={option.value} className='flex items-center gap-2'>
+                        <label key={option.value} className='flex min-h-8 items-center gap-2'>
                             <input
                                 type='radio'
                                 name='dacatz-sleep-mode'
@@ -87,7 +91,7 @@ const SleepBox = () => {
                         </label>
                     ))}
                 </div>
-                {mode !== 'off' && (
+                {willSleep && (
                     <label className='flex flex-col gap-1'>
                         <span>Minutes with nobody online</span>
                         <Input
@@ -100,9 +104,9 @@ const SleepBox = () => {
                     </label>
                 )}
 
-                {data.doorbell && mode !== 'off' && (
+                {data.doorbell && willSleep && (
                     <div className='flex flex-col gap-1'>
-                        <label className='flex items-center gap-2'>
+                        <label className='flex min-h-8 items-center gap-2'>
                             <input
                                 type='checkbox'
                                 checked={wakeOnJoin}

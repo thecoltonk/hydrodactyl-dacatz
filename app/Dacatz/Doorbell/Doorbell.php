@@ -81,7 +81,11 @@ class Doorbell
     /**
      * Sleeping servers on a node for the daemon to hold.
      *
-     * @return array<int, array{uuid: string, ip: string, port: int, motd: string}>
+     * slept_at identifies the sleep: a new value tells the daemon the server
+     * fell asleep again, so it can take the port back before its release hold
+     * (kept after a wake or panel Start) runs out.
+     *
+     * @return array<int, array{uuid: string, ip: string, port: int, motd: string, slept_at: int}>
      */
     public function servers(Node $node): array
     {
@@ -105,6 +109,7 @@ class Doorbell
                 'ip' => (string) $server->allocation->ip,
                 'port' => (int) $server->allocation->port,
                 'motd' => $this->settings->motd(),
+                'slept_at' => (int) $row->slept_at?->getTimestamp(),
             ];
             $listed[] = $row->id;
         }

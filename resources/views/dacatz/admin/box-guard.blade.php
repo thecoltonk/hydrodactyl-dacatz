@@ -20,6 +20,7 @@
 @endphp
 
 @section('content')
+  @include('dacatz::admin.partials.mobile')
   <div class="row">
     <div class="col-xs-12">
       @unless($enabled)
@@ -31,7 +32,7 @@
       <div class="box">
         <div class="box-header with-border"><h3 class="box-title">Machines</h3></div>
         <div class="box-body table-responsive no-padding">
-          <table class="table table-hover">
+          <table class="table table-hover dz-wrap">
             <thead>
               <tr>
                 <th>Node</th>
@@ -159,7 +160,7 @@
         <div class="box">
           <div class="box-header with-border"><h3 class="box-title">Per-machine overrides</h3></div>
           <div class="box-body table-responsive no-padding">
-            <table class="table">
+            <table class="table dz-wrap">
               <thead>
                 <tr>
                   <th>Node</th>
@@ -177,8 +178,10 @@
                     <td><input type="number" step="1" min="0" class="form-control input-sm" name="nodes[{{ $id }}][threads]" value="{{ $row['override']['threads'] ?? '' }}" placeholder="from Wings"></td>
                     <td>
                       <input type="hidden" name="nodes[{{ $id }}][local_host]" value="0">
-                      <input type="checkbox" name="nodes[{{ $id }}][local_host]" value="1" @if($row['override']['local_host']) checked @endif>
-                      <small class="text-muted">reads host CPU, RAM and steal time from /proc</small>
+                      <div class="checkbox checkbox-primary" style="margin: 0;">
+                        <input type="checkbox" id="dz_local_host_{{ $id }}" name="nodes[{{ $id }}][local_host]" value="1" @if($row['override']['local_host']) checked @endif>
+                        <label for="dz_local_host_{{ $id }}"><small class="text-muted">reads host CPU, RAM and steal time from /proc</small></label>
+                      </div>
                     </td>
                   </tr>
                 @endforeach
