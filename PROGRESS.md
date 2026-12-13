@@ -596,10 +596,18 @@ the test machine. See `tests/e2e/README.md`.
    shows the minutes and the wake checkbox only when the server will actually sleep.
 5. **Settings cards still clipped on phones.** `TitledGreyBox` gave its body
    `h-full`, which subtracted the title height; now `w-full` only.
-6. **Version detection used the upstream "latest" (26.4)** instead of what the
+6. **Cord didn't install SDLink's library mods.** SDLink 3.4.5 requires Fabric API
+   and CraterLib; without them Fabric refuses to boot. (Found on the rerun, once
+   Cord picked the right 1.21.11 build.) `ModPicker::requirements()` now walks a
+   build's required dependencies on Modrinth, and `CordInstaller` pulls the
+   missing ones into `/mods` before SDLink, or fails with "Simple Discord Link
+   needs CraterLib, which has no build for Fabric 1.21.11 yet." Libraries stay when
+   Cord is turned off, because other mods may come to depend on them; only the
+   SDLink jar and its config are removed.
+7. **Version detection used the upstream "latest" (26.4)** instead of what the
    server runs (1.21.11), so Cord and auto-optimize picked the wrong builds. Fixed
    by HANDOFF-3 A below.
-7. Mobile fixes from the screenshots: padding on page blocks and cards, Dialog
+8. Mobile fixes from the screenshots: padding on page blocks and cards, Dialog
    scrolling and a bigger close button, bottom nav and plan dialog labels at 12 px,
    bigger sidebar/row/login/notice/tab tap targets, range and number inputs at
    32 px, the console input bar, and a shared admin stylesheet

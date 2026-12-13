@@ -398,6 +398,15 @@ async function main() {
         // A placeholder token: no real Discord here, so we stop at "config correct and mod loads".
         const channel = '123456789012345678';
         probe('cord-settings', { bot_token: 'e2e-placeholder-token', channel_id: channel });
+        // Start clean: Cord off, no SDLink or its libraries in /mods (prod
+        // Fabric servers often have none of them).
+        await api(name, 'PUT', '/dacatz/cord', { enabled: false });
+        await waitFor('Cord to turn off', async () => {
+            const r = probe('cord', { server: SERVERS[name].id });
+            return !r || ['off', 'failed'].includes(r.status) ? true : null;
+        }, 60000, 2000);
+        const libraries = /^(simplediscordlink|sdlink|craterlib|fabric-api)/i;
+        for (const file of list(vol(name, 'mods'))) if (libraries.test(file)) fs.rmSync(vol(name, 'mods', file), { force: true });
         const put = await api(name, 'PUT', '/dacatz/cord', { enabled: true });
         expect(d, put.status < 300, `PUT cord enabled → HTTP ${put.status} ${put.message ?? ''}`);
         const row = await waitFor('Cord to install', async () => {
@@ -408,6 +417,8 @@ async function main() {
         expect(d, row.minecraft === MC_VERSION && row.loader === 'fabric', `built for ${row.loader} ${row.minecraft}`);
         const mods = list(vol(name, 'mods'));
         expect(d, !!row.jar && mods.includes(row.jar), `jar in /mods: ${row.jar}`);
+        const deps = mods.filter((f) => f !== row.jar && libraries.test(f));
+        expect(d, deps.length >= 2, `required libraries added: ${deps.join(', ') || 'none'}`);
         const config = read(vol(name, 'config', 'simple-discord-link.toml'));
         expect(d, config.includes(channel) && config.includes('e2e-placeholder-token') && !config.includes('{{'), 'config rendered from the template (token, channel, no placeholders left)');
         await startAndWait(name);
@@ -416,6 +427,9 @@ async function main() {
         expect(d, loaded, 'Fabric lists the SDLink mod at boot');
         await ensureOffline(name);
         await api(name, 'PUT', '/dacatz/cord', { enabled: false });
+        await waitFor('Cord to turn off', async () => (probe('cord', { server: SERVERS[name].id })?.status === 'off' ? true : null), 60000, 2000);
+        const leftover = list(vol(name, 'mods'));
+        expect(d, !leftover.includes(row.jar), 'turning Cord off removes the SDLink jar');
     });
 
     save();

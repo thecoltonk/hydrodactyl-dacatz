@@ -106,6 +106,57 @@ class ModPicker
         return $file === null ? null : ['version_id' => (string) $version['id']] + $file;
     }
 
+    /**
+     * Builds of a version's required dependencies (and theirs) that aren't
+     * installed yet. `missing` names any that have no build for this loader +
+     * Minecraft version.
+     *
+     * @param array $dependencies a Modrinth version's `dependencies`
+     * @param string[] $installed jar file names already in the folder
+     *
+     * @return array{add: array<int, array{slug: string, title: string, version_id: string, url: string, filename: string}>, missing: string[]}
+     */
+    public function requirements(array $dependencies, string $loader, string $minecraft, array $installed): array
+    {
+        $installed = array_values(array_filter($installed, fn ($name) => str_ends_with(strtolower($name), '.jar')));
+        $add = [];
+        $missing = [];
+        $seen = [];
+        $queue = [$dependencies];
+        while ($queue !== [] && count($seen) < 16) {
+            $ids = [];
+            foreach ((array) array_shift($queue) as $dependency) {
+                $id = is_array($dependency) && ($dependency['dependency_type'] ?? null) === 'required' ? ($dependency['project_id'] ?? null) : null;
+                if (is_string($id) && !isset($seen[strtolower($id)])) {
+                    $seen[strtolower($id)] = true;
+                    $ids[] = $id;
+                }
+            }
+            $projects = $this->projects($ids);
+            foreach ($ids as $id) {
+                $project = $projects[strtolower($id)] ?? null;
+                if ($project === null || !is_string($project['slug'] ?? null)) {
+                    $missing[] = $id;
+                    continue;
+                }
+                $title = (string) ($project['title'] ?? $project['slug']);
+                if ($this->present([$project['slug'], $title], array_merge($installed, array_column($add, 'filename')))) {
+                    continue;
+                }
+                $version = $this->version($project['slug'], $loader, $minecraft);
+                $file = $version === null ? null : $this->jar($version);
+                if ($file === null) {
+                    $missing[] = $title;
+                    continue;
+                }
+                $add[] = ['slug' => $project['slug'], 'title' => $title, 'version_id' => (string) $version['id']] + $file;
+                $queue[] = (array) ($version['dependencies'] ?? []);
+            }
+        }
+
+        return ['add' => $add, 'missing' => $missing];
+    }
+
     /** Whether any installed jar's name contains one of these names (letters and digits only). */
     public function present(array $names, array $installed): bool
     {

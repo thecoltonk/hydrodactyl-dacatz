@@ -126,6 +126,85 @@ class CordTest extends DacatzTestCase
             && str_contains(urldecode($request->url()), 'game_versions=["1.21.1"]'));
     }
 
+    public function testRequiredLibraryModsAreAddedWhenMissing(): void
+    {
+        $this->app->make(CordSettings::class)->save(['project' => 'sdlinkdeps']);
+        $jar = fn (string $name) => [['url' => "https://cdn.modrinth.com/data/x/versions/d/{$name}", 'filename' => $name, 'primary' => true]];
+        Http::fake([
+            'api.modrinth.com/v2/project/sdlinkdeps/version*' => Http::response([[
+                'id' => 'sdlinkDeps1', 'name' => 'SDLink 3.4.5 Universal', 'version_type' => 'release',
+                'files' => $jar('SimpleDiscordLink-Universal-3.4.5.jar'),
+                'dependencies' => [
+                    ['project_id' => 'P7dR8mSH', 'dependency_type' => 'required'],
+                    ['project_id' => 'Nn8xWRA5', 'dependency_type' => 'required'],
+                    ['project_id' => 'optional1', 'dependency_type' => 'optional'],
+                ],
+            ]]),
+            'api.modrinth.com/v2/projects*' => function ($request) {
+                $all = [
+                    'P7dR8mSH' => ['id' => 'P7dR8mSH', 'slug' => 'fabric-api', 'title' => 'Fabric API'],
+                    'Nn8xWRA5' => ['id' => 'Nn8xWRA5', 'slug' => 'craterlib', 'title' => 'CraterLib'],
+                ];
+                $ids = json_decode((string) ($request->data()['ids'] ?? urldecode(explode('ids=', $request->url())[1] ?? '[]')), true) ?: [];
+
+                return Http::response(array_values(array_intersect_key($all, array_flip($ids))));
+            },
+            'api.modrinth.com/v2/project/craterlib/version*' => Http::response([[
+                'id' => 'crater31', 'version_type' => 'release', 'files' => $jar('CraterLib-Fabric-1.21.1-3.1.0.jar'),
+                'dependencies' => [['project_id' => 'P7dR8mSH', 'dependency_type' => 'required']],
+            ]]),
+            'api.modrinth.com/v2/project/fabric-api/version*' => Http::response([[
+                'id' => 'fapi1', 'version_type' => 'release', 'files' => $jar('fabric-api-0.116.0+1.21.1.jar'),
+            ]]),
+        ]);
+
+        // Fabric API is already there; only CraterLib is added, before SDLink.
+        [$user, $server] = $this->fabricServer();
+        $this->files->files['mods/fabric-api-0.115.0+1.21.1.jar'] = 'x';
+        $this->enable($user, $server)->assertOk();
+
+        $cord = CordServer::query()->where('server_id', $server->id)->firstOrFail();
+        $this->assertSame(CordServer::STATUS_ACTIVE, $cord->status, (string) $cord->error);
+        $this->assertSame(['mods/CraterLib-Fabric-1.21.1-3.1.0.jar', 'mods/SimpleDiscordLink-Universal-3.4.5.jar'], array_column($this->files->pulls, 'path'));
+
+        // Neither is there: both are added once.
+        [$user, $server] = $this->fabricServer();
+        $this->files->files = [];
+        $this->files->pulls = [];
+        $this->enable($user, $server)->assertOk();
+        $this->assertSame(
+            ['mods/fabric-api-0.116.0+1.21.1.jar', 'mods/CraterLib-Fabric-1.21.1-3.1.0.jar', 'mods/SimpleDiscordLink-Universal-3.4.5.jar'],
+            array_column($this->files->pulls, 'path'),
+        );
+
+        // Turning Cord off leaves the libraries in place.
+        $this->actingAs($user)->putJson("/api/client/servers/{$server->uuid}/dacatz/cord", ['enabled' => false])->assertOk();
+        $this->assertArrayHasKey('mods/CraterLib-Fabric-1.21.1-3.1.0.jar', $this->files->files);
+        $this->assertArrayNotHasKey('mods/SimpleDiscordLink-Universal-3.4.5.jar', $this->files->files);
+    }
+
+    public function testMissingLibraryBuildIsReported(): void
+    {
+        $this->app->make(CordSettings::class)->save(['project' => 'sdlinknolib']);
+        Http::fake([
+            'api.modrinth.com/v2/project/sdlinknolib/version*' => Http::response([[
+                'id' => 'sdlinkNoLib', 'version_type' => 'release',
+                'files' => [['url' => 'https://cdn.modrinth.com/data/x/versions/d/sdlink-universal-9.jar', 'filename' => 'sdlink-universal-9.jar', 'primary' => true]],
+                'dependencies' => [['project_id' => 'Nn8xWRA5', 'dependency_type' => 'required']],
+            ]]),
+            'api.modrinth.com/v2/projects*' => Http::response([['id' => 'Nn8xWRA5', 'slug' => 'craterlib', 'title' => 'CraterLib']]),
+            'api.modrinth.com/v2/project/craterlib/version*' => Http::response([]),
+        ]);
+        [$user, $server] = $this->fabricServer();
+
+        $this->enable($user, $server)->assertOk();
+
+        $cord = CordServer::query()->where('server_id', $server->id)->firstOrFail();
+        $this->assertSame(CordServer::STATUS_FAILED, $cord->status);
+        $this->assertSame('Simple Discord Link needs CraterLib, which has no build for Fabric 1.21.1 yet.', $cord->error);
+        $this->assertSame([], $this->files->pulls);
+    }
+
     public function testOfflineServerIsNotStarted(): void
     {
         [$user, $server] = $this->fabricServer();

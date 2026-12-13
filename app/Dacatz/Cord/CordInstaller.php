@@ -5,6 +5,7 @@ namespace Pterodactyl\Dacatz\Cord;
 use Pterodactyl\Models\Server;
 use Illuminate\Support\Facades\Log;
 use Pterodactyl\Dacatz\Daemon\ServerFiles;
+use Pterodactyl\Dacatz\Optimize\ModPicker;
 use Pterodactyl\Dacatz\Models\CordServer;
 use Pterodactyl\Dacatz\Daemon\ServerStates;
 use Pterodactyl\Dacatz\Minecraft\ServerTarget;
@@ -27,6 +28,7 @@ class CordInstaller
         private ServerTarget $target,
         private ModrinthModpacks $modrinth,
         private ServerStates $states,
+        private ModPicker $picker,
     ) {
     }
 
@@ -52,7 +54,7 @@ class CordInstaller
      * The newest SDLink build on Modrinth for this loader + Minecraft version,
      * preferring the Universal jar and release builds.
      *
-     * @return array{version_id: string, url: string, filename: string}
+     * @return array{version_id: string, url: string, filename: string, dependencies: array}
      */
     public function build(string $loader, string $minecraft): array
     {
@@ -79,7 +81,7 @@ class CordInstaller
             // Modrinth lists newest first; earlier entries win ties.
             $score = (str_contains($label, 'universal') ? 2 : 0) + (($version['version_type'] ?? 'release') === 'release' ? 1 : 0);
             if ($score > $bestScore) {
-                [$best, $bestScore] = [['version_id' => $version['id']] + $file, $score];
+                [$best, $bestScore] = [['version_id' => $version['id']] + $file + ['dependencies' => (array) ($version['dependencies'] ?? [])], $score];
             }
         }
         if ($best === null) {
@@ -101,8 +103,21 @@ class CordInstaller
                 throw new CordException(sprintf('/mods already has a Simple Discord Link jar (%s). Remove it first, then turn Cord on.', $name));
             }
         }
+        // SDLink needs its library mods (Fabric API, CraterLib, ...) or the
+        // loader refuses to start. Add the ones that aren't there; they stay
+        // when Cord is turned off, since other mods may come to rely on them.
+        $needs = $this->picker->requirements($build['dependencies'], $target['loader'], $target['minecraft'], $present);
+        if ($needs['missing'] !== []) {
+            throw new CordException(sprintf('Simple Discord Link needs %s, which has no build for %s %s yet.', implode(', ', $needs['missing']), ucfirst($target['loader']), $target['minecraft']));
+        }
         if ($cord->jar !== null && $cord->jar !== $build['filename'] && in_array($cord->jar, $present, true)) {
             $this->files->delete($server, '/' . self::MODS, [$cord->jar]);
+        }
+        foreach ($needs['add'] as $dependency) {
+            $this->files->pull($server, $dependency['url'], '/' . self::MODS, $dependency['filename']);
+        }
+        if ($needs['add'] !== []) {
+            Log::info('Cord added Simple Discord Link dependencies', ['server_id' => $server->id, 'jars' => array_column($needs['add'], 'filename')]);
         }
         $this->files->pull($server, $build['url'], '/' . self::MODS, $build['filename']);
 
